@@ -8,6 +8,7 @@ import { demoMeetingUrl, formatDateTime } from "@/lib/format";
 import { formOptions } from "@/lib/options";
 import { MeetingForm } from "@/components/meeting-form";
 import { Panel } from "@/components/panel";
+import { ExternalLinkIcon } from "@/components/external-link-icon";
 import { HistoryList } from "@/components/history-list";
 import { ArchiveButton } from "@/components/archive-button";
 import { archiveMeetingAction, saveMeetingAction } from "../actions";
@@ -53,12 +54,7 @@ export default async function MeetingPage({ params, searchParams }: PageProps<"/
         {!meeting.archivedAt && (
           <a className="btn w-full py-2.5" href={demoMeetingUrl(meeting.slug)} target="_blank" rel="noopener noreferrer">
             View in demo
-            {/* A box with an arrow leaving it, pointing up and to the right. */}
-            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-              <path d="M14 4h6v6" />
-              <path d="M20 4l-9 9" />
-              <path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
-            </svg>
+            <ExternalLinkIcon />
             <span className="sr-only">(opens in a new window)</span>
           </a>
         )}
