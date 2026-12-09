@@ -48,3 +48,38 @@ export function typeCodeFromLabel(label: string): string | undefined {
 export function typeLabel(code: string) {
   return MEETING_TYPES[code] ?? code;
 }
+
+/** Pairs of types a meeting can't have together: checking one unchecks the other. */
+export const EXCLUSIVE_TYPES: readonly (readonly [string, string])[] = [
+  ["O", "C"],
+  ["M", "W"],
+];
+
+/** The type checked alongside `code` that it replaces, if any. */
+export function exclusivePartner(code: string): string | undefined {
+  for (const [a, b] of EXCLUSIVE_TYPES) {
+    if (code === a) return b;
+    if (code === b) return a;
+  }
+}
+
+export const MAX_TYPES = 5;
+
+/**
+ * How many types a meeting may have. Meetings saved before the limit may already have more: they
+ * keep what they have, and can drop types but not add any.
+ */
+export function typeLimit(currentTypes: readonly string[] = []) {
+  return Math.max(MAX_TYPES, currentTypes.length);
+}
+
+/** Problems with a set of types besides a missing language, or undefined. */
+export function typesProblem(types: readonly string[], currentTypes: readonly string[] = []): string | undefined {
+  for (const [a, b] of EXCLUSIVE_TYPES) {
+    if (types.includes(a) && types.includes(b)) return `Choose ${typeLabel(a)} or ${typeLabel(b)}, not both.`;
+  }
+  const limit = typeLimit(currentTypes);
+  if (types.length > limit) {
+    return limit === MAX_TYPES ? `Choose up to ${MAX_TYPES} types.` : `This meeting already has ${limit} types; remove one before adding another.`;
+  }
+}

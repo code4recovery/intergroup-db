@@ -5,7 +5,9 @@ import {
   LANGUAGE_CODES,
   MEETING_TYPES,
   TYPE_SECTIONS,
+  exclusivePartner,
   hasLanguage,
+  typesProblem,
   typeCodeFromLabel,
   withDefaultLanguage,
 } from "@/lib/meeting-types";
@@ -53,5 +55,31 @@ describe("languages", () => {
   it("are missing from types with no language", () => {
     expect(hasLanguage([])).toBe(false);
     expect(hasLanguage(["W", "TC"])).toBe(false);
+  });
+});
+
+describe("type rules", () => {
+  it("pair Open with Closed and Men with Women", () => {
+    expect(exclusivePartner("O")).toBe("C");
+    expect(exclusivePartner("W")).toBe("M");
+    expect(exclusivePartner("D")).toBeUndefined();
+  });
+
+  it("reject both of a pair", () => {
+    expect(typesProblem(["O", "C", "EN"])).toBe("Choose Open or Closed, not both.");
+    expect(typesProblem(["M", "W", "EN"])).toBe("Choose Men or Women, not both.");
+    expect(typesProblem(["O", "W", "EN"])).toBeUndefined();
+  });
+
+  it("allow up to five types", () => {
+    expect(typesProblem(["O", "D", "EN", "X", "XB"])).toBeUndefined();
+    expect(typesProblem(["O", "D", "EN", "X", "XB", "B"])).toBe("Choose up to 5 types.");
+  });
+
+  it("let meetings that already have more keep them, but not add any", () => {
+    const seven = ["O", "D", "EN", "X", "XB", "B", "BE"];
+    expect(typesProblem(seven, seven)).toBeUndefined();
+    expect(typesProblem(seven.slice(0, 6), seven)).toBeUndefined();
+    expect(typesProblem([...seven, "ST"], seven)).toMatch(/already has 7 types/);
   });
 });

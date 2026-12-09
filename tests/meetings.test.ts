@@ -38,9 +38,9 @@ function onlineForm(fields: Record<string, string | string[] | null> = {}) {
   return form;
 }
 
-function fieldErrors(form: FormData) {
+function fieldErrors(form: FormData, meetingId: number | null = null) {
   try {
-    readMeetingForm(form, userId);
+    readMeetingForm(form, userId, meetingId);
     return {};
   } catch (error) {
     if (error instanceof ValidationError) return error.fields;
@@ -70,6 +70,18 @@ describe("the meeting form", () => {
 
   it("requires a language", () => {
     expect(fieldErrors(onlineForm({ types: ["O", "D"] }))).toMatchObject({ types: "Choose at least one language." });
+  });
+
+  it("limits types to five, and Open or Closed but not both", () => {
+    expect(fieldErrors(onlineForm({ types: ["O", "D", "EN", "X", "XB", "B"] }))).toMatchObject({ types: "Choose up to 5 types." });
+    expect(fieldErrors(onlineForm({ types: ["O", "C", "EN"] }))).toMatchObject({ types: "Choose Open or Closed, not both." });
+  });
+
+  it("lets an existing meeting with more than five types be saved without adding more", async () => {
+    const seven = ["B", "BE", "D", "EN", "O", "X", "XB"];
+    const id = db.insert(schema.meetings).values({ ...readMeetingForm(onlineForm({ name: "Older Meeting" }), userId).input, types: seven }).returning().get().id;
+    expect(fieldErrors(onlineForm({ types: seven }), id)).toEqual({});
+    expect(fieldErrors(onlineForm({ types: [...seven, "ST"] }), id)).toMatchObject({ types: expect.stringContaining("already has 7 types") });
   });
 
   it("requires a region, a city and a link for online meetings", () => {

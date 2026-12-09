@@ -5,7 +5,7 @@ import { diff, logChange } from "./history";
 import { schedulePublish } from "./feed";
 import { nowSql } from "./format";
 import { geocode } from "./geocode";
-import { LANGUAGE_REQUIRED, MEETING_TYPES, hasLanguage } from "./meeting-types";
+import { LANGUAGE_REQUIRED, MEETING_TYPES, hasLanguage, typesProblem } from "./meeting-types";
 import {
   clean,
   cleanEmail,
@@ -195,7 +195,7 @@ export async function resolveAddress(address: string, name: string | null, userI
 export type MeetingInput = Omit<typeof schema.meetings.$inferInsert, "id" | "createdAt" | "updatedAt" | "archivedAt">;
 
 /** Reads the meeting form. Location may be an existing id or a new location (fields prefixed "loc_"). */
-export function readMeetingForm(form: FormData, userId: number | null) {
+export function readMeetingForm(form: FormData, userId: number | null, meetingId: number | null = null) {
   const errors: Record<string, string> = {};
   const name = str(form, "name");
   if (!name) errors.name = "Name is required.";
@@ -205,7 +205,9 @@ export function readMeetingForm(form: FormData, userId: number | null) {
   if (day != null && !time) errors.time = "Start time is required.";
   const endTime = parseTime(form.get("endTime"));
   const types = form.getAll("types").map(String).filter((t) => t in MEETING_TYPES);
-  if (!hasLanguage(types)) errors.types = LANGUAGE_REQUIRED;
+  const currentTypes = meetingId ? db.select({ types: schema.meetings.types }).from(schema.meetings).where(eq(schema.meetings.id, meetingId)).get()?.types : [];
+  const typesError = hasLanguage(types) ? typesProblem(types, currentTypes ?? []) : LANGUAGE_REQUIRED;
+  if (typesError) errors.types = typesError;
 
   const attendance = str(form, "attendance") ?? "in_person";
   const conferenceUrl = cleanUrl(form.get("conferenceUrl"));
