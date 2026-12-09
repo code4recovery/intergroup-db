@@ -15,7 +15,7 @@ export default async function NewMeetingPage() {
   return (
     <div className="space-y-4">
       <h1>Add meeting</h1>
-      <MeetingForm action={saveMeetingAction.bind(null, null)} {...formOptions()} defaults={{ day: 1, types: [DEFAULT_LANGUAGE] }} isNew submitLabel="Add meeting" />
+      <MeetingForm action={saveMeetingAction.bind(null, null)} {...formOptions()} defaults={{ day: 1, types: [DEFAULT_LANGUAGE] }} submitLabel="Add meeting" />
     </div>
   );
 }

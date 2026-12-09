@@ -12,10 +12,11 @@ import {
   cleanEmail,
   cleanNotes,
   cleanUrl,
-  cleanVenmo,
+  readContributionFields,
   groupKey,
   parseTime,
   slugify,
+  readEndTime,
   cleanServiceNumber,
   SERVICE_NUMBER_ERROR,
 } from "./normalize";
@@ -197,9 +198,11 @@ export async function saveLocation(id: number | null, form: FormData, userId: nu
   const values = readLocation(form);
   const before = id ? db.select().from(schema.locations).where(eq(schema.locations.id, id)).get() : null;
   const pinError = settlePin(values, before);
-  // Region is checked here, not in upsertLocation: locations made from public requests don't have one yet.
-  if (!values.regionId || pinError) {
+  // Name and region are checked here, not in upsertLocation: locations made from public requests
+  // and from the meeting form may not have them yet.
+  if (!values.name || !values.regionId || pinError) {
     throw new ValidationError({
+      ...(values.name ? {} : { name: "Location name is required." }),
       ...(values.regionId ? {} : { regionId: REGION_REQUIRED }),
       ...(values.formattedAddress ? {} : { formattedAddress: "Address is required." }),
       ...(pinError ? { latitude: pinError } : {}),
@@ -247,7 +250,8 @@ export function readMeetingForm(form: FormData, userId: number | null, meetingId
   const day = dayValue == null || dayValue === "" ? null : Number(dayValue);
   const time = parseTime(form.get("time"));
   if (day != null && !time) errors.time = "Start time is required.";
-  const endTime = parseTime(form.get("endTime"));
+  const { endTime, error: durationError } = readEndTime(form, time);
+  if (durationError) errors.duration = durationError;
   const types = form.getAll("types").map(String).filter((t) => t in MEETING_TYPES);
   const currentTypes = meetingId ? db.select({ types: schema.meetings.types }).from(schema.meetings).where(eq(schema.meetings.id, meetingId)).get()?.types : [];
   const typesError = hasLanguage(types) ? typesProblem(types, currentTypes ?? []) : LANGUAGE_REQUIRED;
@@ -280,10 +284,11 @@ export function readMeetingForm(form: FormData, userId: number | null, meetingId
     if (!locationId) errors.locationId = "Choose a location, or add a new one.";
   }
 
+  const contributions = readContributionFields(form, errors);
   if (Object.keys(errors).length) throw new ValidationError(errors);
 
   const input: MeetingInput = {
-    slug: slugify(str(form, "slug") ?? name!) || slugify(name!),
+    slug: slugify(name!),
     name: name!,
     day,
     time,
@@ -298,11 +303,11 @@ export function readMeetingForm(form: FormData, userId: number | null, meetingId
     conferenceUrlNotes: attendance === "in_person" ? null : cleanNotes(form.get("conferenceUrlNotes")),
     conferencePhone: attendance === "in_person" ? null : conferencePhone,
     conferencePhoneNotes: attendance === "in_person" ? null : cleanNotes(form.get("conferencePhoneNotes")),
-    website: cleanUrl(form.get("website")),
+    website: contributions.website,
     email: cleanEmail(form.get("email")),
-    venmo: cleanVenmo(form.get("venmo")),
-    paypal: str(form, "paypal"),
-    square: str(form, "square"),
+    venmo: contributions.venmo,
+    paypal: contributions.paypal,
+    square: contributions.square,
   };
   return { input, newLocation };
 }
@@ -324,9 +329,10 @@ export async function saveMeeting(
 ) {
   const input = { ...data.input };
   if (data.newLocation) input.locationId = upsertLocation(null, data.newLocation, userId);
-  input.slug = uniqueSlug(input.slug, id);
-
   const before = id ? db.select().from(schema.meetings).where(eq(schema.meetings.id, id)).get() : null;
+  // Slugs are made from the name once and then kept, since changing one breaks links to the meeting.
+  input.slug = before ? before.slug : uniqueSlug(input.slug, id);
+
   // Online meetings: geocode the approximate city when it changes, so apps can place them.
   if (input.approximateAddress && input.approximateAddress !== before?.approximateAddress) {
     const geo = await geocode(input.approximateAddress);

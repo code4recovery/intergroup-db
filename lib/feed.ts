@@ -1,12 +1,11 @@
 import { after } from "next/server";
 import { isNull } from "drizzle-orm";
 import { db, schema } from "./db";
-import { feedbackUrl } from "./format";
+import { feedbackUrl, TIME_ZONE, utcToLocal } from "./format";
 import { cleanServiceNumber } from "./normalize";
 import { listRegions } from "./regions";
 import { putFeed } from "./storage";
 
-const TIMEZONE = process.env.TIMEZONE ?? "America/Los_Angeles";
 
 /** Builds the public Meeting Guide JSON feed. Never includes private contacts. */
 export function buildFeed() {
@@ -26,7 +25,7 @@ export function buildFeed() {
         day: m.day,
         time: m.time,
         end_time: m.endTime,
-        timezone: TIMEZONE,
+        timezone: TIME_ZONE,
         types: m.types,
         notes: m.notes,
         conference_url: m.conferenceUrl,
@@ -51,7 +50,9 @@ export function buildFeed() {
         square: m.square,
         // Where TSML UI's "Request a change" goes: the public form, filled in with this meeting.
         feedback_url: feedbackUrl(m.slug),
-        updated: m.updatedAt,
+        // The latest change to the meeting, its location or its group, all of which the listing shows.
+        // Stored in UTC; feeds give local time ("YYYY-MM-DD HH:MM:SS" in the meeting's time zone).
+        updated: utcToLocal(latest(m.updatedAt, location?.updatedAt, group?.updatedAt)),
       };
       for (const key of Object.keys(entry)) if (entry[key] == null || entry[key] === "") delete entry[key];
       return entry;
@@ -102,4 +103,9 @@ export async function publishFeed() {
     console.error("Feed publish failed", error);
     return { count: 0, uploaded: false, error: String(error) };
   }
+}
+
+/** The latest of some stored times ("YYYY-MM-DD HH:MM:SS" sorts as text). */
+function latest(...times: (string | null | undefined)[]) {
+  return times.filter((t): t is string => !!t).reduce((a, b) => (b > a ? b : a));
 }

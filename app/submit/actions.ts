@@ -6,7 +6,7 @@ import { db, schema } from "@/lib/db";
 import type { RequestData } from "@/lib/db/schema";
 import { appUrl, sendEmail } from "@/lib/email";
 import { LANGUAGE_REQUIRED, MEETING_TYPES, hasLanguage, typesProblem } from "@/lib/meeting-types";
-import { clean, cleanEmail, cleanNotes, cleanUrl, cleanVenmo, parseTime } from "@/lib/normalize";
+import { clean, cleanEmail, cleanNotes, cleanUrl, parseTime, readContributionFields, readEndTime } from "@/lib/normalize";
 import { meetingAsRequestData, REQUEST_FIELDS, sameValue } from "@/lib/requests";
 import { verifyTurnstile } from "@/lib/turnstile";
 
@@ -50,11 +50,15 @@ export async function submitRequest(_prev: SubmitState, form: FormData): Promise
   if (kind !== "close") {
     const attendance = (clean(form.get("attendance")) ?? "in_person") as RequestData["attendance"];
     const dayValue = clean(form.get("day"));
+    const time = parseTime(form.get("time"));
+    const { endTime, error: durationError } = readEndTime(form, time);
+    if (durationError) errors.duration = durationError;
+    const contributions = readContributionFields(form, errors);
     data = {
       name: clean(form.get("name")) ?? undefined,
       day: dayValue == null ? null : Number(dayValue),
-      time: parseTime(form.get("time")),
-      endTime: parseTime(form.get("endTime")),
+      time,
+      endTime,
       types: form.getAll("types").map(String).filter((t) => t in MEETING_TYPES).sort(),
       notes: cleanNotes(form.get("notes")),
       groupName: clean(form.get("groupName")),
@@ -66,10 +70,10 @@ export async function submitRequest(_prev: SubmitState, form: FormData): Promise
       conferenceUrlNotes: attendance === "in_person" ? null : cleanNotes(form.get("conferenceUrlNotes")),
       conferencePhone: attendance === "in_person" ? null : clean(form.get("conferencePhone")),
       conferencePhoneNotes: attendance === "in_person" ? null : cleanNotes(form.get("conferencePhoneNotes")),
-      website: cleanUrl(form.get("website")),
+      website: contributions.website,
       email: cleanEmail(form.get("email")),
-      venmo: cleanVenmo(form.get("venmo")),
-      paypal: clean(form.get("paypal")),
+      venmo: contributions.venmo,
+      paypal: contributions.paypal,
     };
     if (!data.name) errors.name = "Meeting name is required.";
     const currentTypes = kind === "change" && meetingId ? meetingAsRequestData(meetingId).types ?? [] : [];

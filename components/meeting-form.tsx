@@ -5,6 +5,9 @@ import { DAYS } from "@/lib/format";
 import { Field } from "./field";
 import type { FormState } from "./form-state";
 import { TypeCheckboxes } from "./type-checkboxes";
+import { AttendanceCheckboxes, type Attendance } from "./attendance-checkboxes";
+import { GroupNameField } from "./group-name-field";
+import { DEFAULT_DURATION, durationMinutes } from "@/lib/normalize";
 import { LocationFields, type LocationDefaults, type RegionOption } from "./location-fields";
 
 export type MeetingDefaults = {
@@ -31,7 +34,6 @@ export type MeetingDefaults = {
   newLocation?: LocationDefaults | null;
 };
 
-type Attendance = "in_person" | "hybrid" | "online";
 
 export function MeetingForm({
   action,
@@ -41,7 +43,6 @@ export function MeetingForm({
   regions,
   typesInUse,
   submitLabel = "Save meeting",
-  isNew = false,
 }: {
   action: (prev: FormState, form: FormData) => Promise<FormState>;
   defaults?: MeetingDefaults;
@@ -51,7 +52,6 @@ export function MeetingForm({
   /** Type codes at least one meeting uses; others hide behind "Show all". */
   typesInUse: string[];
   submitLabel?: string;
-  isNew?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, undefined);
   const errors = state?.fields ?? {};
@@ -74,16 +74,9 @@ export function MeetingForm({
           <Field label="Name" name="name" error={errors.name}>
             <input id="name" name="name" className="input" defaultValue={defaults.name ?? ""} required />
           </Field>
-          <Field label="Group" name="groupName" hint="Pick an existing group or type a new name.">
-            <input id="groupName" name="groupName" className="input" list="group-names" defaultValue={defaults.groupName ?? ""} />
-            <datalist id="group-names">
-              {groups.map((g) => (
-                <option key={g} value={g} />
-              ))}
-            </datalist>
-          </Field>
+          <GroupNameField groups={groups} defaultValue={defaults.groupName ?? ""} />
         </div>
-        <div className="grid gap-4 md:grid-cols-4">
+        <div className="grid gap-4 md:grid-cols-3">
           <Field label="Day" name="day">
             <select id="day" name="day" className="input" defaultValue={defaults.day ?? ""}>
               {DAYS.map((d, i) => (
@@ -97,11 +90,18 @@ export function MeetingForm({
           <Field label="Start time" name="time" error={errors.time}>
             <input id="time" name="time" type="time" className="input" defaultValue={defaults.time ?? ""} />
           </Field>
-          <Field label="End time" name="endTime">
-            <input id="endTime" name="endTime" type="time" className="input" defaultValue={defaults.endTime ?? ""} />
-          </Field>
-          <Field label="Web address (slug)" name="slug" hint={isNew ? "Leave blank to make one from the name." : "Changing it breaks old links."}>
-            <input id="slug" name="slug" className="input" defaultValue={defaults.slug ?? ""} />
+          <Field label="Duration (minutes)" name="duration" error={errors.duration}>
+            <input
+              id="duration"
+              name="duration"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={1440}
+              step={1}
+              className="input"
+              defaultValue={durationMinutes(defaults.time, defaults.endTime) ?? DEFAULT_DURATION}
+            />
           </Field>
         </div>
         <Field label="Notes" name="notes" hint="Public. No last names.">
@@ -116,20 +116,7 @@ export function MeetingForm({
 
       <section className="card space-y-4">
         <h2>Where</h2>
-        <div className="flex flex-wrap gap-4">
-          {(
-            [
-              ["in_person", "In person"],
-              ["hybrid", "Hybrid (in person and online)"],
-              ["online", "Online only"],
-            ] as const
-          ).map(([value, label]) => (
-            <label key={value} className="flex items-center gap-2 text-sm">
-              <input type="radio" name="attendance" value={value} checked={attendance === value} onChange={() => setAttendance(value)} />
-              {label}
-            </label>
-          ))}
-        </div>
+        <AttendanceCheckboxes value={attendance} onChange={setAttendance} />
 
         {attendance !== "online" && (
           <div className="space-y-3">
@@ -145,15 +132,13 @@ export function MeetingForm({
               </select>
             </Field>
             {locationId === "new" && (
-              <div className="rounded-md border border-stone-200 bg-stone-50 p-3">
-                <LocationFields
-                  prefix="loc_"
-                  regions={regions}
-                  defaults={defaults.newLocation ?? {}}
-                  errors={errors}
-                  onUseExisting={(id) => setLocationId(String(id))}
-                />
-              </div>
+              <LocationFields
+                prefix="loc_"
+                regions={regions}
+                defaults={defaults.newLocation ?? {}}
+                errors={errors}
+                onUseExisting={(id) => setLocationId(String(id))}
+              />
             )}
           </div>
         )}
@@ -203,19 +188,19 @@ export function MeetingForm({
         <h2>Public contact &amp; 7th Tradition</h2>
         <p className="text-sm text-stone-600">Published with the meeting. Use group addresses, not personal names.</p>
         <div className="grid gap-4 md:grid-cols-2">
-          <Field label="Website" name="website">
-            <input id="website" name="website" className="input" defaultValue={defaults.website ?? ""} />
+          <Field label="Website" name="website" error={errors.website}>
+            <input id="website" name="website" className="input" placeholder="https://" defaultValue={defaults.website ?? ""} />
           </Field>
           <Field label="Email" name="email">
             <input id="email" name="email" type="email" className="input" defaultValue={defaults.email ?? ""} />
           </Field>
-          <Field label="Venmo" name="venmo">
+          <Field label="Venmo" name="venmo" error={errors.venmo}>
             <input id="venmo" name="venmo" className="input" placeholder="@handle" defaultValue={defaults.venmo ?? ""} />
           </Field>
-          <Field label="PayPal" name="paypal">
-            <input id="paypal" name="paypal" className="input" defaultValue={defaults.paypal ?? ""} />
+          <Field label="PayPal" name="paypal" error={errors.paypal} hint="The name in your paypal.me link">
+            <input id="paypal" name="paypal" className="input" placeholder="Group-Name" defaultValue={defaults.paypal ?? ""} />
           </Field>
-          <Field label="Square" name="square">
+          <Field label="Square" name="square" error={errors.square} hint="Cash App $cashtag">
             <input id="square" name="square" className="input" placeholder="$cashtag" defaultValue={defaults.square ?? ""} />
           </Field>
         </div>

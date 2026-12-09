@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import type { ComponentProps } from "react";
 
 /**
- * A GET filter form that applies itself when a dropdown or checkbox changes; Enter in a text field
- * submits as usual. Empty fields are left out of the URL (`?day=3`, not `?q=&day=3&region=`).
+ * A GET filter form that applies itself when a dropdown or checkbox changes, or when a search box is
+ * emptied (its clear × button, or deleting the text); Enter in a text field submits as usual. Empty fields are left out of the URL (`?day=3`, not `?q=&day=3&region=`).
  */
 export function AutoSubmitForm({ action, ...props }: Omit<ComponentProps<typeof Form>, "action"> & { action: string }) {
   const router = useRouter();
@@ -16,7 +16,8 @@ export function AutoSubmitForm({ action, ...props }: Omit<ComponentProps<typeof 
       action={action}
       onChange={(e) => {
         const target = e.target as HTMLElement;
-        if (target instanceof HTMLSelectElement || (target instanceof HTMLInputElement && target.type === "checkbox")) {
+        const input = target instanceof HTMLInputElement ? target : null;
+        if (target instanceof HTMLSelectElement || input?.type === "checkbox" || (input?.type === "search" && input.value === "")) {
           e.currentTarget.requestSubmit();
         }
       }}

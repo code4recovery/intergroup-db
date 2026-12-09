@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { requireUser } from "@/lib/auth";
 import { db, schema } from "@/lib/db";
 import { pageOf, pageOfIds } from "@/lib/paging";
+import { isArchived } from "@/lib/format";
 import { InfiniteRows } from "@/components/infinite-rows";
 import { AutoSubmitForm } from "@/components/auto-submit-form";
 import { SearchInput } from "@/components/search-input";
@@ -13,31 +14,37 @@ export const instant = false;
 
 export const metadata: Metadata = { title: "Groups" };
 
-/** Groups whose name contains `query`, with meeting and contact counts. */
+/**
+ * Groups whose name contains `query`, with meeting and contact counts. A group is archived when it
+ * has meetings and all of them are archived; without a search those are left out.
+ */
 function findGroups(query: string) {
   return db
     .select({
       group: schema.groups,
       meetings: sql<number>`(select count(*) from meetings m where m.group_id = "groups"."id" and m.archived_at is null)`,
+      allMeetings: sql<number>`(select count(*) from meetings m where m.group_id = "groups"."id")`,
       contacts: sql<number>`(select count(*) from contacts c where c.group_id = "groups"."id")`,
     })
     .from(schema.groups)
     .orderBy(schema.groups.name)
     .all()
-    .filter((g) => !query || g.group.name.toLowerCase().includes(query));
+    .map((row) => ({ ...row, archived: isArchived(row.allMeetings, row.meetings) }))
+    .filter((g) => (query ? g.group.name.toLowerCase().includes(query) : !g.archived));
 }
 
-function GroupRow({ row: { group, meetings, contacts } }: { row: ReturnType<typeof findGroups>[number] }) {
+function GroupRow({ row: { group, meetings, contacts, archived } }: { row: ReturnType<typeof findGroups>[number] }) {
   return (
     <tr>
       <td>
         <Link className="link row-link font-semibold" href={`/groups/${group.id}`}>
           {group.name}
         </Link>
+        {archived && <span className="badge ml-2">Archived</span>}
       </td>
       <td className="tabular-nums">{meetings}</td>
       <td className="tabular-nums">{contacts}</td>
-      <td className="text-xs text-stone-500">{group.areaId ?? "—"}</td>
+      <td className="font-mono text-sm text-stone-900 tabular-nums">{group.areaId ?? <span className="font-sans text-stone-400">—</span>}</td>
     </tr>
   );
 }
@@ -53,7 +60,8 @@ export default async function GroupsPage({ searchParams }: PageProps<"/groups">)
   async function loadMore(offset: number) {
     "use server";
     await requireUser();
-    return pageOfIds(ids, offset, findGroups(""), (row) => row.group.id, (row) => <GroupRow key={row.group.id} row={row} />);
+    // Look rows up among the same results: a search's results can include archived ones.
+    return pageOfIds(ids, offset, findGroups(query), (row) => row.group.id, (row) => <GroupRow key={row.group.id} row={row} />);
   }
   const first = pageOf(groups, 0, (row) => <GroupRow key={row.group.id} row={row} />);
 

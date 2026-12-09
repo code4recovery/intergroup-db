@@ -29,6 +29,20 @@
       "when": 1796825881063,
       "tag": "0003_area_groups",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796836193977,
+      "tag": "0004_imported_dates_local_midnight",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796836339001,
+      "tag": "0005_group_location_dates_from_meetings",
+      "breakpoints": true
     }
   ]
 }
