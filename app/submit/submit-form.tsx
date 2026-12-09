@@ -11,7 +11,6 @@ import { Field } from "@/components/field";
 import { AttendanceCheckboxes } from "@/components/attendance-checkboxes";
 import { lookupMeeting, submitRequest } from "./actions";
 
-const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 type Kind = "new" | "change" | "close";
 
 export function SubmitForm({
@@ -19,11 +18,14 @@ export function SubmitForm({
   typesInUse,
   initialSlug,
   initialData,
+  turnstileSiteKey,
 }: {
   meetings: { slug: string; label: string }[];
   typesInUse: string[];
   initialSlug?: string;
   initialData?: RequestData | null;
+  /** Null when Turnstile isn't set up. */
+  turnstileSiteKey: string | null;
 }) {
   const [state, action, pending] = useActionState(submitRequest, undefined);
   const [kind, setKind] = useState<Kind>(initialSlug ? "change" : "new");
@@ -66,7 +68,7 @@ export function SubmitForm({
 
   return (
     <form action={action} className="space-y-6">
-      {TURNSTILE_SITE_KEY && <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer />}
+      {turnstileSiteKey && <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer />}
       {state?.error && <p className="rounded-md bg-red-50 p-3 text-sm text-red-800">{state.error}</p>}
       <input type="text" name="company" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
 
@@ -238,7 +240,7 @@ export function SubmitForm({
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="sendCopy" defaultChecked /> Email me a copy of this request
         </label>
-        {TURNSTILE_SITE_KEY && <div className="cf-turnstile mt-2" data-sitekey={TURNSTILE_SITE_KEY} />}
+        {turnstileSiteKey && <div className="cf-turnstile mt-2" data-sitekey={turnstileSiteKey} />}
         <button className="btn btn-primary" disabled={pending}>
           {pending ? "Sending…" : "Send request"}
         </button>

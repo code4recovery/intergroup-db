@@ -4,6 +4,7 @@ import { isNull } from "drizzle-orm";
 import { connection } from "next/server";
 import { db, schema } from "@/lib/db";
 import { dayName, formatTime } from "@/lib/format";
+import { turnstileSiteKey } from "@/lib/turnstile";
 import { lookupMeeting } from "./actions";
 import { SubmitForm } from "./submit-form";
 
@@ -21,7 +22,15 @@ async function Form({ searchParams }: { searchParams: PageProps<"/submit">["sear
     .map((m) => ({ slug: m.slug, label: `${m.name} — ${dayName(m.day)} ${formatTime(m.time)}` }))
     .sort((a, b) => a.label.localeCompare(b.label));
   const initialData = slug ? await lookupMeeting(slug) : null;
-  return <SubmitForm meetings={meetings} typesInUse={typesInUse} initialSlug={initialData ? slug : undefined} initialData={initialData} />;
+  return (
+    <SubmitForm
+      meetings={meetings}
+      typesInUse={typesInUse}
+      initialSlug={initialData ? slug : undefined}
+      initialData={initialData}
+      turnstileSiteKey={turnstileSiteKey()}
+    />
+  );
 }
 
 export default function SubmitPage(props: PageProps<"/submit">) {

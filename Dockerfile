@@ -5,7 +5,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 make g+
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY
 ENV DATABASE_PATH=/tmp/build.db
 RUN npm run build && npm prune --omit=dev
 
