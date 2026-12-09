@@ -25,9 +25,25 @@ Every outside service is optional locally (see `.env.example`):
 | Tigris (`BUCKET_NAME`, `AWS_*`) | The feed is written to `data/feed/meetings.json` only |
 | `AIRTABLE_*` | `npm run sync:area` does nothing |
 
+## Checks and tests
+
+```bash
+npm run lint
+npm run typecheck
+npm test              # or npm run test:watch
+npm run build
+```
+
+Tests (`tests/`, Vitest) cover the import's clean-up rules, meeting types and languages, list paging,
+and, against a throwaway database, the meeting form's validation, saving and history, approving a
+public request, and the feed. They never touch `data/` or any outside service (`tests/setup.ts`).
+GitHub Actions runs all four checks on every pull request and push to `main`
+(`.github/workflows/ci.yml`).
+
 ## Pages
 
-- `/meetings`: search and filter by day, city/region, type or group; add, edit, archive and restore
+- `/`: sign in by email link; signed-in users go to `/meetings`
+- `/meetings`: search and filter by day, region or type; add, edit, archive and restore
 - `/groups`: each group's meetings, private intergroup contacts and Area record
 - `/locations`: saved locations (unique by formatted address) with map pins
 - `/requests`: review queue for public submissions: approve, edit then approve, or decline
@@ -82,8 +98,8 @@ fly ssh console -C "npm run user:add -- you@example.org 'Your Name' admin"
 - Custom domains: `fly certs add db.aasanjose.org`, point DNS at the app, then change `APP_URL` in
   `fly.toml`. Point `feed.aasanjose.org` at the feed bucket (Tigris custom domain).
 
-**After that**, pushes to `main` deploy automatically (`.github/workflows/fly-deploy.yml`) once
-the repository has a `FLY_API_TOKEN` secret:
+**After that**, pushes to `main` deploy automatically once the checks pass (`.github/workflows/ci.yml`).
+Deploying needs a `FLY_API_TOKEN` repository secret:
 
 ```bash
 fly tokens create deploy -x 999999h | gh secret set FLY_API_TOKEN

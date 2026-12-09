@@ -154,3 +154,16 @@ body {
     @apply text-lg font-semibold;
   }
 }
+
+/* Shows a progress message only when the wait is long enough to notice. */
+.appear-later {
+  animation: appear-later 0s 600ms both;
+}
+@keyframes appear-later {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}

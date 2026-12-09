@@ -1,0 +1,152 @@
+// Saving meetings and approving requests against a throwaway database (see tests/setup.ts).
+import fs from "node:fs";
+import { eq } from "drizzle-orm";
+import { beforeAll, describe, expect, it } from "vitest";
+import { db, schema } from "@/lib/db";
+import { ValidationError, readMeetingForm, saveMeeting, setMeetingArchived } from "@/lib/data";
+import { buildFeed, publishFeed } from "@/lib/feed";
+import { LOCAL_FEED_PATH } from "@/lib/storage";
+import { approveRequest } from "@/lib/requests";
+import { ensureRegion } from "@/lib/regions";
+
+let userId: number;
+let regionId: number;
+
+beforeAll(() => {
+  userId = db.insert(schema.users).values({ email: "editor@example.org", name: "Editor", role: "admin" }).returning().get().id;
+  regionId = ensureRegion("San Jose")!;
+});
+
+/** A valid online meeting form; override or remove fields per test. */
+function onlineForm(fields: Record<string, string | string[] | null> = {}) {
+  const values: Record<string, string | string[] | null> = {
+    name: "Test Meeting",
+    day: "2",
+    time: "7:00 PM",
+    types: ["O", "D", "EN"],
+    attendance: "online",
+    conferenceUrl: "zoom.us/j/123",
+    approximateAddress: "San Jose, CA, USA",
+    regionId: String(regionId),
+    ...fields,
+  };
+  const form = new FormData();
+  for (const [key, value] of Object.entries(values)) {
+    if (value == null) continue;
+    for (const v of Array.isArray(value) ? value : [value]) form.append(key, v);
+  }
+  return form;
+}
+
+function fieldErrors(form: FormData) {
+  try {
+    readMeetingForm(form, userId);
+    return {};
+  } catch (error) {
+    if (error instanceof ValidationError) return error.fields;
+    throw error;
+  }
+}
+
+describe("the meeting form", () => {
+  it("accepts a complete online meeting and cleans it up", () => {
+    const { input } = readMeetingForm(onlineForm(), userId);
+    expect(input).toMatchObject({
+      name: "Test Meeting",
+      slug: "test-meeting",
+      day: 2,
+      time: "19:00",
+      types: ["D", "EN", "O"],
+      conferenceUrl: "https://zoom.us/j/123",
+      approximateAddress: "San Jose, CA, USA",
+      regionId,
+      locationId: null,
+    });
+  });
+
+  it("requires a name and a start time", () => {
+    expect(fieldErrors(onlineForm({ name: " ", time: null }))).toMatchObject({ name: expect.any(String), time: expect.any(String) });
+  });
+
+  it("requires a language", () => {
+    expect(fieldErrors(onlineForm({ types: ["O", "D"] }))).toMatchObject({ types: "Choose at least one language." });
+  });
+
+  it("requires a region, a city and a link for online meetings", () => {
+    const errors = fieldErrors(onlineForm({ regionId: null, approximateAddress: null, conferenceUrl: null }));
+    expect(errors).toMatchObject({ regionId: "Choose a region.", approximateAddress: expect.any(String), conferenceUrl: expect.any(String) });
+  });
+
+  it("requires a location for in-person meetings", () => {
+    expect(fieldErrors(onlineForm({ attendance: "in_person" }))).toMatchObject({ locationId: expect.any(String) });
+  });
+
+  it("requires an address and region for a new location", () => {
+    const errors = fieldErrors(onlineForm({ attendance: "in_person", locationId: "new" }));
+    expect(errors).toMatchObject({ loc_formattedAddress: expect.any(String), loc_regionId: "Choose a region." });
+  });
+});
+
+describe("saving meetings", () => {
+  it("creates the meeting, records it in history and adds it to the feed", async () => {
+    const id = await saveMeeting(null, readMeetingForm(onlineForm({ name: "Saved Meeting" }), userId), userId);
+    const meeting = db.select().from(schema.meetings).where(eq(schema.meetings.id, id)).get()!;
+    expect(meeting.slug).toBe("saved-meeting");
+
+    const history = db.select().from(schema.changes).where(eq(schema.changes.entityId, id)).all();
+    expect(history).toContainEqual(expect.objectContaining({ entityType: "meeting", action: "create", userId }));
+
+    expect(buildFeed().map((m) => m.slug)).toContain("saved-meeting");
+  });
+
+  it("gives a repeated name a unique slug", async () => {
+    const first = await saveMeeting(null, readMeetingForm(onlineForm({ name: "Same Name" }), userId), userId);
+    const second = await saveMeeting(null, readMeetingForm(onlineForm({ name: "Same Name" }), userId), userId);
+    const slugs = [first, second].map((id) => db.select().from(schema.meetings).where(eq(schema.meetings.id, id)).get()!.slug);
+    expect(slugs).toEqual(["same-name", "same-name-2"]);
+  });
+
+  it("records only what changed on an update", async () => {
+    const id = await saveMeeting(null, readMeetingForm(onlineForm({ name: "Edited Meeting" }), userId), userId);
+    await saveMeeting(id, readMeetingForm(onlineForm({ name: "Edited Meeting", time: "8:00 PM" }), userId), userId);
+    const update = db.select().from(schema.changes).all().filter((c) => c.entityId === id && c.action === "update")[0];
+    expect(update.diff).toEqual({ time: ["19:00", "20:00"] });
+  });
+
+  it("drops archived meetings from the feed", async () => {
+    const id = await saveMeeting(null, readMeetingForm(onlineForm({ name: "Archived Meeting" }), userId), userId);
+    await setMeetingArchived(id, true, userId);
+    expect(buildFeed().map((m) => m.slug)).not.toContain("archived-meeting");
+  });
+
+  it("writes the feed to the test folder, not the project's data folder", async () => {
+    await publishFeed();
+    expect(LOCAL_FEED_PATH).toBe(process.env.LOCAL_FEED_PATH);
+    const feed = JSON.parse(fs.readFileSync(LOCAL_FEED_PATH, "utf8"));
+    expect(feed.map((m: { slug: string }) => m.slug)).toContain("saved-meeting");
+  });
+});
+
+describe("approving a public request", () => {
+  it("creates the meeting, adds English, and links the request", async () => {
+    const request = db
+      .insert(schema.requests)
+      .values({
+        kind: "new",
+        data: { name: "Requested Meeting", day: 4, time: "12:00", types: ["O"], attendance: "online", city: "San Jose, CA, USA", conferenceUrl: "https://zoom.us/j/9" },
+        submitterEmail: "someone@example.org",
+      })
+      .returning()
+      .get();
+
+    const meetingId = await approveRequest(request, userId);
+    const meeting = db.select().from(schema.meetings).where(eq(schema.meetings.id, meetingId!)).get()!;
+    expect(meeting).toMatchObject({ name: "Requested Meeting", types: ["EN", "O"], approximateAddress: "San Jose, CA, USA" });
+
+    const after = db.select().from(schema.requests).where(eq(schema.requests.id, request.id)).get()!;
+    expect(after).toMatchObject({ status: "approved", meetingId, reviewedBy: userId });
+
+    const history = db.select().from(schema.changes).where(eq(schema.changes.entityId, meetingId!)).all();
+    expect(history).toContainEqual(expect.objectContaining({ action: "create", requestId: request.id }));
+  });
+});

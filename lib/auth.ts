@@ -82,13 +82,13 @@ export async function getUser(): Promise<User | null> {
 
 export async function requireUser() {
   const user = await getUser();
-  if (!user) redirect("/login");
+  if (!user) redirect("/");
   return user;
 }
 
 export async function requireAdmin() {
   const user = await requireUser();
-  if (user.role !== "admin") redirect("/");
+  if (user.role !== "admin") redirect("/meetings");
   return user;
 }
 
