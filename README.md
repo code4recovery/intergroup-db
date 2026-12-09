@@ -15,15 +15,17 @@ npm run dev
 
 Open http://localhost:3000 and sign in with your email. Without `RESEND_API_KEY`, the sign-in link is printed in the terminal running `npm run dev`.
 
+Address lookup (locations, and the city of online meetings) uses Code for Recovery's geocoding service,
+[geo.code4recovery.org](https://github.com/code4recovery/geo), which needs no key. `GEOCODER_URL=off` turns it off.
+
 Every outside service is optional locally (see `.env.example`):
 
 | Without… | What happens |
 | --- | --- |
 | `RESEND_API_KEY` | Emails (sign-in links, request alerts) print to the console |
-| `GOOGLE_MAPS_API_KEY` / `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | No address lookup; enter coordinates by hand, map is OpenStreetMap |
 | Turnstile keys | The public form skips the spam check (the honeypot field still applies) |
 | Tigris (`BUCKET_NAME`, `AWS_*`) | The feed is written to `data/feed/meetings.json` only |
-| `AIRTABLE_*` | `npm run sync:area` does nothing |
+| `AIRTABLE_*` | no Area import, so the service number field has no suggestions |
 
 ## Checks and tests
 
@@ -43,14 +45,21 @@ GitHub Actions runs all four checks on every pull request and push to `main`
 ## Pages
 
 - `/`: sign in by email link; signed-in users go to `/meetings`
+- `/register`: only with `ALLOW_REGISTRATION=true`. Anyone can create an editor account with their name and
+  email (an address that already has an account just gets a sign-in link). Uses the Turnstile check when
+  configured. Off by default: admins add people on `/users` instead
 - `/meetings`: search and filter by day, region or type; add, edit, archive and restore
 - `/groups`: each group's meetings, private intergroup contacts and Area record
-- `/locations`: saved locations (unique by formatted address) with map pins
+- `/locations`: saved locations (unique by formatted address) with map pins (OpenStreetMap). Staff can
+  drag a pin up to 100 m from where the address puts it, e.g. to the right entrance
 - `/requests`: review queue for public submissions: approve, edit then approve, or decline
 - `/history`: who changed what, and when
 - `/users`: admins add and remove editors
-- `/submit`: the public New / Updated Meeting Form (`/submit?meeting=<slug>` pre-fills a meeting)
+- `/submit`: the public New / Updated Meeting Form. `/submit?slug=<slug>` fills in a meeting (`?meeting=`
+  also works); each meeting's `feedback_url` in the feed links there, using `APP_URL`
 - `/meetings.json`: live preview of the feed
+- `/demo`: public; the live feed in [TSML UI](https://tsml-ui.code4recovery.org), as the website shows it.
+  `/demo#/<slug>` opens a meeting, which is where "View in demo" on a meeting's page goes
 
 ## Importing from the Google Sheet
 
@@ -84,7 +93,7 @@ fly storage create --public -n intergroup-db-feed   # public Tigris bucket for t
 fly storage create -n intergroup-db-backups         # private bucket for backups; copy the keys it prints into the next command
 fly secrets set BACKUP_BUCKET_NAME=intergroup-db-backups BACKUP_ACCESS_KEY_ID=… BACKUP_SECRET_ACCESS_KEY=… \
   RESEND_API_KEY=… EMAIL_FROM="Meeting Database <noreply@aasanjose.org>" OFFICE_EMAIL=… \
-  GOOGLE_MAPS_API_KEY=… TURNSTILE_SECRET_KEY=… AIRTABLE_TOKEN=… AIRTABLE_BASE_ID=…
+  TURNSTILE_SECRET_KEY=… AIRTABLE_TOKEN=… AIRTABLE_BASE_ID=…
 fly deploy --ha=false                   # one machine only: the database is on its volume
 fly ssh console -C "npm run import"
 fly ssh console -C "npm run user:add -- you@example.org 'Your Name' admin"
@@ -92,7 +101,7 @@ fly ssh console -C "npm run user:add -- you@example.org 'Your Name' admin"
 
 - Every secret is optional: without `RESEND_API_KEY`, sign-in links are printed to `fly logs`;
   without the backup keys the app runs without backups (the start script says so in the log).
-- Public browser keys (Google Maps, Turnstile site key) go in `[build.args]` in `fly.toml`.
+- Public browser keys (the Turnstile site key) go in `[build.args]` in `fly.toml`.
 - The database is continuously backed up by Litestream to the private bucket; a fresh volume is
   restored from it automatically on start.
 - Custom domains: `fly certs add db.aasanjose.org`, point DNS at the app, then change `APP_URL` in
@@ -109,4 +118,13 @@ Or deploy by hand with `fly deploy`.
 
 ## Area Database
 
-`npm run sync:area` reads group service records from the Area's Airtable (read-only token) and stores them on groups whose "GSO / Area service number" matches. The table and field names in `.env.example` are placeholders until access is granted.
+Once a day the server imports the Area's groups from Airtable (read-only token) into `area_groups`:
+every group in districts 04, 40 and 17 that isn't marked Inactive (`AREA_DISTRICTS` in `lib/area.ts`).
+The server checks hourly and when it starts, and imports when the last import is a day old.
+
+- The group form's "GSO / Area service number" field suggests these groups by name, city or number,
+  and shows the linked group's name and city.
+- Each group whose service number matches gets the full Area record, shown on its page. Saving a new
+  number links it right away.
+- `npm run sync:area` imports now (pass the `AIRTABLE_*` settings, for example with
+  `npx tsx --env-file=.env.local scripts/sync-area.ts`).

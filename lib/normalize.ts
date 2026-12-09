@@ -82,3 +82,18 @@ export function cleanVenmo(value: unknown): string | null {
 export function cleanEmail(value: unknown): string | null {
   return clean(value)?.toLowerCase() ?? null;
 }
+
+/** GSO / Area service numbers are nine digits, zero-padded. */
+export const SERVICE_NUMBER_DIGITS = 9;
+export const SERVICE_NUMBER_ERROR = `Pick a group from the list, or type a service number (up to ${SERVICE_NUMBER_DIGITS} digits).`;
+
+/**
+ * Pads a service number to nine digits ("123" → "000000123"), ignoring spaces.
+ * Empty gives null; anything that isn't 1–9 digits gives undefined (invalid).
+ */
+export function cleanServiceNumber(value: unknown): string | null | undefined {
+  const raw = clean(value)?.replace(/\s+/g, "");
+  if (!raw) return null;
+  if (!/^\d+$/.test(raw) || raw.length > SERVICE_NUMBER_DIGITS) return undefined;
+  return raw.padStart(SERVICE_NUMBER_DIGITS, "0");
+}

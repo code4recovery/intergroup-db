@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { searchAreaGroups, type AreaSuggestion } from "@/lib/area";
 import { requireUser } from "@/lib/auth";
 import { deleteContact, saveContact, saveGroup, ValidationError } from "@/lib/data";
 import type { FormState } from "@/components/form-state";
@@ -27,4 +28,10 @@ export async function deleteContactAction(groupId: number, contactId: number) {
   const user = await requireUser();
   deleteContact(contactId, user.id);
   redirect(`/groups/${groupId}#contacts`);
+}
+
+/** Suggestions for the service number field: Area groups matching a name, city or number. */
+export async function searchAreaGroupsAction(query: string): Promise<AreaSuggestion[]> {
+  await requireUser();
+  return searchAreaGroups(query.slice(0, 100));
 }

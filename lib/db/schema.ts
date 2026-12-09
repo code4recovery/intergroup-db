@@ -64,6 +64,18 @@ export const groups = sqliteTable("groups", {
   ...timestamps,
 });
 
+// Groups in the Area Database (Airtable) that aren't marked Inactive, refreshed daily by lib/area.ts.
+// Suggested in the group form's service number field. Private: never published.
+export const areaGroups = sqliteTable("area_groups", {
+  serviceNumber: text("service_number").primaryKey(), // nine digits, zero-padded
+  name: text("name").notNull(),
+  city: text("city"),
+  district: text("district"),
+  status: text("status"), // e.g. "Active", "Unknown", "New"
+  record: text("record", { mode: "json" }).notNull().$type<Record<string, unknown>>(),
+  syncedAt: text("synced_at").notNull(),
+});
+
 // Private: never published.
 export const contacts = sqliteTable(
   "contacts",
@@ -86,8 +98,12 @@ export const locations = sqliteTable("locations", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   name: text("name"),
   formattedAddress: text("formatted_address").notNull().unique(),
+  // The map pin. Staff can drag it up to MAX_PIN_DISTANCE from where the address puts it.
   latitude: real("latitude"),
   longitude: real("longitude"),
+  // Where the address puts it, from the last lookup: the center of the pin's allowed area.
+  geocodedLatitude: real("geocoded_latitude"),
+  geocodedLongitude: real("geocoded_longitude"),
   regionId: integer("region_id").references(() => regions.id),
   notes: text("notes"), // published as location_notes
   ...timestamps,

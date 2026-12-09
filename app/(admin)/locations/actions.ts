@@ -17,7 +17,7 @@ export async function geocodeAction(address: string): Promise<GeocodeResponse> {
   if (!address.trim()) return { error: "Type an address first." };
   const known = findLocationByAddress(address);
   if (known) return { existing: { id: known.id, label: known.name ?? known.formattedAddress } };
-  if (!geocodingEnabled()) return { error: "Address lookup isn't set up (GOOGLE_MAPS_API_KEY). Enter the address and coordinates by hand." };
+  if (!geocodingEnabled()) return { error: "Address lookup is turned off (GEOCODER_URL=off). Enter the address and coordinates by hand." };
   const result = await geocode(address);
   if (!result) return { error: "Couldn't find that address. Check it and try again." };
   const existing = findLocationByAddress(result.formattedAddress);

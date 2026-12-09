@@ -11,8 +11,10 @@ export const metadata: Metadata = { title: "New / Updated Meeting Form", robots:
 
 async function Form({ searchParams }: { searchParams: PageProps<"/submit">["searchParams"] }) {
   await connection();
-  const { meeting } = await searchParams;
-  const slug = typeof meeting === "string" ? meeting : undefined;
+  // ?slug= (the feed's feedback_url), or ?meeting= from older links.
+  const params = await searchParams;
+  const value = params.slug ?? params.meeting;
+  const slug = typeof value === "string" ? value : undefined;
   const active = db.select().from(schema.meetings).where(isNull(schema.meetings.archivedAt)).all();
   const typesInUse = [...new Set(active.flatMap((m) => m.types))];
   const meetings = active

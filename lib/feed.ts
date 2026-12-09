@@ -1,6 +1,8 @@
 import { after } from "next/server";
 import { isNull } from "drizzle-orm";
 import { db, schema } from "./db";
+import { feedbackUrl } from "./format";
+import { cleanServiceNumber } from "./normalize";
 import { listRegions } from "./regions";
 import { putFeed } from "./storage";
 
@@ -38,12 +40,17 @@ export function buildFeed() {
         longitude: location?.longitude ?? m.longitude,
         regions: regionPath.length ? regionPath : undefined,
         group: group?.name,
+        // The GSO / Area service number, as a nine-digit string ("000043294"). Anything saved before
+        // numbers were checked that isn't one is left out.
+        group_id: cleanServiceNumber(group?.areaId) ?? undefined,
         group_notes: group?.notes,
         website: m.website,
         email: m.email,
         venmo: m.venmo,
         paypal: m.paypal,
         square: m.square,
+        // Where TSML UI's "Request a change" goes: the public form, filled in with this meeting.
+        feedback_url: feedbackUrl(m.slug),
         updated: m.updatedAt,
       };
       for (const key of Object.keys(entry)) if (entry[key] == null || entry[key] === "") delete entry[key];

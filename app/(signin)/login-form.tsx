@@ -15,7 +15,7 @@ export function LoginForm() {
         <input id="email" name="email" type="email" required autoComplete="email" className="input" autoFocus />
         {state?.error && <p className="error">{state.error}</p>}
       </div>
-      <button className="btn btn-primary w-full" disabled={pending}>
+      <button className="btn btn-primary mt-1 w-full" disabled={pending}>
         {pending ? "Sending…" : "Email me a sign-in link"}
       </button>
     </form>

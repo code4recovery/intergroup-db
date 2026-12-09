@@ -3,12 +3,17 @@
 import { useActionState } from "react";
 import { Field } from "./field";
 import type { FormState } from "./form-state";
+import type { AreaSuggestion } from "@/lib/area";
+import { ServiceNumberField } from "./service-number-field";
 
 export function GroupForm({
   action,
   defaults = {},
+  areaMatch = null,
 }: {
   action: (prev: FormState, form: FormData) => Promise<FormState>;
+  /** The Area group for the saved service number, shown under the field. */
+  areaMatch?: AreaSuggestion | null;
   defaults?: { name?: string; notes?: string | null; intergroupId?: string | null; areaId?: string | null };
 }) {
   const [state, formAction, pending] = useActionState(action, undefined);
@@ -23,9 +28,7 @@ export function GroupForm({
         <Field label="Intergroup ID" name="intergroupId">
           <input id="intergroupId" name="intergroupId" className="input" defaultValue={defaults.intergroupId ?? ""} />
         </Field>
-        <Field label="GSO / Area service number" name="areaId" hint="Links this group to its Area Database record.">
-          <input id="areaId" name="areaId" className="input" defaultValue={defaults.areaId ?? ""} />
-        </Field>
+        <ServiceNumberField defaultValue={defaults.areaId ?? ""} defaultMatch={areaMatch} error={errors.areaId} />
       </div>
       <Field label="Group notes" name="notes" hint="Public: shown with each of the group's meetings.">
         <textarea id="notes" name="notes" className="input" rows={2} defaultValue={defaults.notes ?? ""} />

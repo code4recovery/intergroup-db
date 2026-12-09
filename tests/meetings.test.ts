@@ -111,6 +111,21 @@ describe("saving meetings", () => {
     expect(buildFeed().map((m) => m.slug)).toContain("saved-meeting");
   });
 
+  it("links each meeting to the form, filled in, from APP_URL", async () => {
+    await saveMeeting(null, readMeetingForm(onlineForm({ name: "Feedback Meeting" }), userId), userId);
+    const entry = () => buildFeed().find((m) => m.slug === "feedback-meeting")!;
+    const before = process.env.APP_URL;
+    try {
+      process.env.APP_URL = "https://db.example.org/";
+      expect(entry().feedback_url).toBe("https://db.example.org/submit?slug=feedback-meeting");
+      delete process.env.APP_URL;
+      expect(entry().feedback_url).toBe("http://localhost:3000/submit?slug=feedback-meeting");
+    } finally {
+      if (before === undefined) delete process.env.APP_URL;
+      else process.env.APP_URL = before;
+    }
+  });
+
   it("gives a repeated name a unique slug", async () => {
     const first = await saveMeeting(null, readMeetingForm(onlineForm({ name: "Same Name" }), userId), userId);
     const second = await saveMeeting(null, readMeetingForm(onlineForm({ name: "Same Name" }), userId), userId);
@@ -123,6 +138,21 @@ describe("saving meetings", () => {
     await saveMeeting(id, readMeetingForm(onlineForm({ name: "Edited Meeting", time: "8:00 PM" }), userId), userId);
     const update = db.select().from(schema.changes).all().filter((c) => c.entityId === id && c.action === "update")[0];
     expect(update.diff).toEqual({ time: ["19:00", "20:00"] });
+  });
+
+  it("publishes the group's service number as a zero-padded group_id", async () => {
+    const feedEntry = async (name: string, areaId: string | null) => {
+      const group = db.insert(schema.groups).values({ name: `${name} Group`, areaId }).returning().get();
+      const id = await saveMeeting(null, readMeetingForm(onlineForm({ name }), userId), userId);
+      db.update(schema.meetings).set({ groupId: group.id }).where(eq(schema.meetings.id, id)).run();
+      const slug = db.select().from(schema.meetings).where(eq(schema.meetings.id, id)).get()!.slug;
+      return buildFeed().find((m) => m.slug === slug)!;
+    };
+    expect((await feedEntry("Numbered Meeting", "000043294")).group_id).toBe("000043294");
+    // Saved before numbers were checked: padded, or left out when it isn't a number.
+    expect((await feedEntry("Short Number Meeting", "123")).group_id).toBe("000000123");
+    expect(await feedEntry("Bad Number Meeting", "TBD")).not.toHaveProperty("group_id");
+    expect(await feedEntry("No Number Meeting", null)).not.toHaveProperty("group_id");
   });
 
   it("drops archived meetings from the feed", async () => {

@@ -5,6 +5,7 @@ import { diff, logChange } from "./history";
 import { schedulePublish } from "./feed";
 import { nowSql } from "./format";
 import { geocode } from "./geocode";
+import { MAX_PIN_DISTANCE, PIN_TOO_FAR, distanceMeters } from "./distance";
 import { LANGUAGE_REQUIRED, MEETING_TYPES, hasLanguage, typesProblem } from "./meeting-types";
 import {
   clean,
@@ -15,7 +16,10 @@ import {
   groupKey,
   parseTime,
   slugify,
+  cleanServiceNumber,
+  SERVICE_NUMBER_ERROR,
 } from "./normalize";
+import { findAreaGroup } from "./area";
 
 export type Meeting = typeof schema.meetings.$inferSelect;
 export type Location = typeof schema.locations.$inferSelect;
@@ -58,10 +62,11 @@ export async function saveGroup(id: number | null, form: FormData, userId: numbe
     name: str(form, "name") ?? "",
     notes: cleanNotes(form.get("notes")),
     intergroupId: str(form, "intergroupId"),
-    areaId: str(form, "areaId"),
+    areaId: cleanServiceNumber(form.get("areaId")),
     inferred: false,
   };
   if (!values.name) throw new ValidationError({ name: "Name is required." });
+  if (values.areaId === undefined) throw new ValidationError({ areaId: SERVICE_NUMBER_ERROR });
   const clash = findGroupByName(values.name);
   if (clash && clash.id !== id) throw new ValidationError({ name: `There is already a group called "${clash.name}".` });
 
@@ -71,6 +76,14 @@ export async function saveGroup(id: number | null, form: FormData, userId: numbe
     db.update(schema.groups).set({ ...values, updatedAt: nowSql() }).where(eq(schema.groups.id, id)).run();
   } else {
     groupId = db.insert(schema.groups).values(values).returning().get().id;
+  }
+  // A new service number links (or unlinks) the Area record now, rather than at the next daily import.
+  if (values.areaId !== (before?.areaId ?? null)) {
+    const area = findAreaGroup(values.areaId);
+    db.update(schema.groups)
+      .set({ areaRecord: area?.record ?? null, areaSyncedAt: area?.syncedAt ?? null })
+      .where(eq(schema.groups.id, groupId!))
+      .run();
   }
   logChange({ userId, entityType: "group", entityId: groupId!, action: id ? "update" : "create", diff: diff(before ?? null, values) });
   schedulePublish();
@@ -121,6 +134,8 @@ type LocationInput = {
   formattedAddress: string;
   latitude: number | null;
   longitude: number | null;
+  geocodedLatitude?: number | null;
+  geocodedLongitude?: number | null;
   regionId: number | null;
   notes?: string | null;
 };
@@ -131,9 +146,33 @@ function readLocation(form: FormData, prefix = ""): LocationInput {
     formattedAddress: str(form, `${prefix}formattedAddress`) ?? "",
     latitude: num(form, `${prefix}latitude`),
     longitude: num(form, `${prefix}longitude`),
+    geocodedLatitude: num(form, `${prefix}geocodedLatitude`),
+    geocodedLongitude: num(form, `${prefix}geocodedLongitude`),
     regionId: num(form, `${prefix}regionId`),
     notes: cleanNotes(form.get(`${prefix}notes`)),
   };
+}
+
+/**
+ * Settles where the address puts the location (the center of the pin's allowed area) and checks
+ * the pin is within MAX_PIN_DISTANCE of it. While the address is unchanged the saved point is
+ * kept, whatever the form sends; a new or changed address uses the point from Find on map, or
+ * the pin itself when there was no lookup. Returns an error message if the pin is too far.
+ */
+export function settlePin(values: LocationInput, before: Location | null | undefined): string | undefined {
+  const sameAddress = before && before.formattedAddress.toLowerCase() === values.formattedAddress.toLowerCase();
+  if (sameAddress) {
+    values.geocodedLatitude = before.geocodedLatitude ?? before.latitude;
+    values.geocodedLongitude = before.geocodedLongitude ?? before.longitude;
+  }
+  if (values.geocodedLatitude == null || values.geocodedLongitude == null) {
+    values.geocodedLatitude = values.latitude;
+    values.geocodedLongitude = values.longitude;
+  }
+  if (values.latitude == null || values.longitude == null || values.geocodedLatitude == null || values.geocodedLongitude == null) return;
+  const center = { latitude: values.geocodedLatitude, longitude: values.geocodedLongitude };
+  // A meter of slack for rounding: the map rounds dragged pins to six decimal places.
+  if (distanceMeters(center, values as { latitude: number; longitude: number }) > MAX_PIN_DISTANCE + 1) return PIN_TOO_FAR;
 }
 
 /** Saves a location. Locations are unique by formatted address: a new one at a known address reuses it. */
@@ -156,11 +195,14 @@ const REGION_REQUIRED = "Choose a region.";
 
 export async function saveLocation(id: number | null, form: FormData, userId: number) {
   const values = readLocation(form);
-  // Checked here, not in upsertLocation: locations made from public requests don't have a region yet.
-  if (!values.regionId) {
+  const before = id ? db.select().from(schema.locations).where(eq(schema.locations.id, id)).get() : null;
+  const pinError = settlePin(values, before);
+  // Region is checked here, not in upsertLocation: locations made from public requests don't have one yet.
+  if (!values.regionId || pinError) {
     throw new ValidationError({
-      regionId: REGION_REQUIRED,
+      ...(values.regionId ? {} : { regionId: REGION_REQUIRED }),
       ...(values.formattedAddress ? {} : { formattedAddress: "Address is required." }),
+      ...(pinError ? { latitude: pinError } : {}),
     });
   }
   const locationId = upsertLocation(id, values, userId);
@@ -184,6 +226,8 @@ export async function resolveAddress(address: string, name: string | null, userI
       formattedAddress: geo?.formattedAddress ?? address,
       latitude: geo?.latitude ?? null,
       longitude: geo?.longitude ?? null,
+      geocodedLatitude: geo?.latitude ?? null,
+      geocodedLongitude: geo?.longitude ?? null,
       regionId: null,
     },
     userId,
@@ -229,6 +273,8 @@ export function readMeetingForm(form: FormData, userId: number | null, meetingId
     newLocation = readLocation(form, "loc_");
     if (!newLocation.formattedAddress) errors.loc_formattedAddress = "Enter the address of the new location.";
     if (!newLocation.regionId) errors.loc_regionId = REGION_REQUIRED;
+    const pinError = settlePin(newLocation, null);
+    if (pinError) errors.loc_latitude = pinError;
   } else {
     locationId = num(form, "locationId");
     if (!locationId) errors.locationId = "Choose a location, or add a new one.";

@@ -239,7 +239,7 @@ export function SubmitForm({
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="sendCopy" defaultChecked /> Email me a copy of this request
         </label>
-        {TURNSTILE_SITE_KEY && <div className="cf-turnstile" data-sitekey={TURNSTILE_SITE_KEY} />}
+        {TURNSTILE_SITE_KEY && <div className="cf-turnstile mt-2" data-sitekey={TURNSTILE_SITE_KEY} />}
         <button className="btn btn-primary" disabled={pending}>
           {pending ? "Sending…" : "Send request"}
         </button>

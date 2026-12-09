@@ -1,87 +1,93 @@
 "use client";
 
+import "leaflet/dist/leaflet.css";
+import type { Circle, Map as LeafletMap, Marker } from "leaflet";
 import { useEffect, useRef } from "react";
+import { MAX_PIN_DISTANCE, clampToRadius } from "@/lib/distance";
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-declare global {
-  interface Window {
-    google?: any;
-    __gmapsReady?: Promise<void>;
-  }
-}
+type Point = { latitude: number; longitude: number };
 
-const KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
-const MAP_ID = process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID ?? "DEMO_MAP_ID";
+// A map pin drawn in SVG, so no marker images need serving.
+const PIN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 32" width="28" height="37">
+  <path d="M12 1C6 1 1.5 5.4 1.5 11.2 1.5 19 12 31 12 31s10.5-12 10.5-19.8C22.5 5.4 18 1 12 1z" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.5"/>
+  <circle cx="12" cy="11" r="4" fill="#fff"/>
+</svg>`;
 
-function loadGoogleMaps() {
-  window.__gmapsReady ??= new Promise<void>((resolve, reject) => {
-    const callback = "__gmapsInit";
-    (window as any)[callback] = () => resolve();
-    const script = document.createElement("script");
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${KEY}&v=weekly&libraries=marker&loading=async&callback=${callback}`;
-    script.async = true;
-    script.onerror = reject;
-    document.head.appendChild(script);
-  });
-  return window.__gmapsReady;
-}
-
-/** Shows a pin. With a Google Maps key the pin can be dragged to correct it. */
-export function MapPin({
-  latitude,
-  longitude,
-  onMove,
-}: {
-  latitude: number;
-  longitude: number;
-  onMove?: (lat: number, lng: number) => void;
-}) {
+/**
+ * An OpenStreetMap map with the location's pin. With `onMove`, the pin can be dragged, but no
+ * further than MAX_PIN_DISTANCE from `center` (where the address puts it), shown as a circle.
+ */
+export function MapPin({ pin, center, onMove }: { pin: Point; center: Point; onMove?: (point: Point) => void }) {
   const el = useRef<HTMLDivElement>(null);
-  const state = useRef<{ map?: any; marker?: any }>({});
+  const map = useRef<{ map: LeafletMap; marker: Marker; circle: Circle } | null>(null);
+  const centerRef = useRef(center);
   const onMoveRef = useRef(onMove);
   useEffect(() => {
+    centerRef.current = center;
     onMoveRef.current = onMove;
   });
 
+  // Create the map once. Leaflet needs `window`, so it's loaded here rather than imported at the top.
   useEffect(() => {
-    if (!KEY || !el.current) return;
     let cancelled = false;
-    loadGoogleMaps().then(() => {
-      if (cancelled || !el.current) return;
-      const g = window.google;
-      const position = { lat: latitude, lng: longitude };
-      if (!state.current.map) {
-        const map = new g.maps.Map(el.current, { center: position, zoom: 17, mapId: MAP_ID, streetViewControl: false });
-        const marker = new g.maps.marker.AdvancedMarkerElement({ map, position, gmpDraggable: Boolean(onMoveRef.current) });
-        marker.addListener("dragend", () => {
-          const p = marker.position;
-          const lat = typeof p.lat === "function" ? p.lat() : p.lat;
-          const lng = typeof p.lng === "function" ? p.lng() : p.lng;
-          onMoveRef.current?.(Math.round(lat * 1e6) / 1e6, Math.round(lng * 1e6) / 1e6);
-        });
-        state.current = { map, marker };
-      } else {
-        state.current.marker.position = position;
-        state.current.map.panTo(position);
-      }
+    import("leaflet").then((L) => {
+      if (cancelled || !el.current || map.current) return;
+      const start: [number, number] = [pin.latitude, pin.longitude];
+      const m = L.map(el.current, { scrollWheelZoom: false }).setView(start, 17); // the whole 100 m circle fits at this zoom
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      }).addTo(m);
+      const circle = L.circle([centerRef.current.latitude, centerRef.current.longitude], {
+        radius: MAX_PIN_DISTANCE,
+        color: "#dc2626",
+        weight: 2,
+        dashArray: "6 6",
+        fillOpacity: 0.08,
+        interactive: false,
+      }).addTo(m);
+      const marker = L.marker(start, {
+        draggable: Boolean(onMoveRef.current),
+        autoPan: true,
+        icon: L.divIcon({ html: PIN_SVG, className: "", iconSize: [28, 37], iconAnchor: [14, 36] }),
+        keyboard: false,
+      }).addTo(m);
+      // Stop the pin at the edge of the circle while dragging.
+      marker.on("drag", () => {
+        const p = marker.getLatLng();
+        const kept = clampToRadius(centerRef.current, { latitude: p.lat, longitude: p.lng });
+        if (kept.latitude !== p.lat || kept.longitude !== p.lng) marker.setLatLng([kept.latitude, kept.longitude]);
+      });
+      marker.on("dragend", () => {
+        const p = marker.getLatLng();
+        const round = (n: number) => Math.round(n * 1e6) / 1e6;
+        onMoveRef.current?.({ latitude: round(p.lat), longitude: round(p.lng) });
+      });
+      map.current = { map: m, marker, circle };
     });
     return () => {
       cancelled = true;
+      map.current?.map.remove();
+      map.current = null;
     };
-  }, [latitude, longitude]);
+    // The map is created once; the effects below follow later changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  if (KEY) return <div ref={el} className="h-64 w-full rounded-md border border-stone-200" />;
+  // Follow coordinates typed by hand, or a new lookup.
+  useEffect(() => {
+    const current = map.current;
+    if (!current) return;
+    const p = current.marker.getLatLng();
+    if (p.lat !== pin.latitude || p.lng !== pin.longitude) {
+      current.marker.setLatLng([pin.latitude, pin.longitude]);
+      current.map.panTo([pin.latitude, pin.longitude]);
+    }
+  }, [pin.latitude, pin.longitude]);
 
-  const d = 0.004;
-  const bbox = [longitude - d, latitude - d, longitude + d, latitude + d].join(",");
-  return (
-    <div>
-      <iframe
-        title="Map"
-        className="h-64 w-full rounded-md border border-stone-200"
-        src={`https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${latitude},${longitude}`}
-      />
-      <p className="hint">Set NEXT_PUBLIC_GOOGLE_MAPS_API_KEY to drag the pin; for now, adjust the coordinates by hand.</p>
-    </div>
-  );
+  useEffect(() => {
+    map.current?.circle.setLatLng([center.latitude, center.longitude]);
+  }, [center.latitude, center.longitude]);
+
+  return <div ref={el} className="z-0 h-72 w-full rounded-md border border-stone-200" />;
 }

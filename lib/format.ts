@@ -22,3 +22,18 @@ export function formatDateTime(value: string | null | undefined) {
 export function nowSql() {
   return new Date().toISOString().replace("T", " ").slice(0, 19);
 }
+
+/** A full URL in this app, from APP_URL (http://localhost:3000 when it isn't set). */
+export function appUrl(path = "") {
+  return `${(process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "")}${path}`;
+}
+
+/** The public New / Updated Meeting Form, filled in with this meeting. */
+export function feedbackUrl(slug: string) {
+  return appUrl(`/submit?slug=${encodeURIComponent(slug)}`);
+}
+
+/** The meeting's page in the TSML UI demo (/demo), which links meetings as #/slug. */
+export function demoMeetingUrl(slug: string) {
+  return `/demo#/${encodeURIComponent(slug)}`;
+}
