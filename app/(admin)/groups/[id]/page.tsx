@@ -9,11 +9,56 @@ import { GroupForm } from "@/components/group-form";
 import { HistoryList } from "@/components/history-list";
 import { deleteContactAction, saveContactAction, saveGroupAction } from "../actions";
 import type { Contact } from "@/lib/data";
+import { AREA_FIELDS, areaRecordView, findAreaGroup, type AreaRecordRow, type AreaRecordView, type AreaSuggestion } from "@/lib/area";
 
 // Admin pages read the session and live data on every request.
 export const instant = false;
 
 export const metadata: Metadata = { title: "Group" };
+
+/** The Area group for the saved service number: from today's import, or else the record saved on the group. */
+function areaMatch(group: typeof schema.groups.$inferSelect): AreaSuggestion | null {
+  const found = findAreaGroup(group.areaId);
+  if (found) return { serviceNumber: found.serviceNumber, name: found.name, city: found.city };
+  const name = group.areaRecord?.[AREA_FIELDS.name];
+  if (!group.areaId || typeof name !== "string") return null;
+  const city = group.areaRecord?.[AREA_FIELDS.city];
+  return { serviceNumber: group.areaId, name, city: typeof city === "string" ? city : null };
+}
+
+function AreaDetails({ rows }: { rows: AreaRecordRow[] }) {
+  return (
+    <dl className="space-y-3">
+      {rows.map((row) => (
+        <div key={row[0][0]} className={row.length > 1 ? "grid grid-cols-2 gap-3" : undefined}>
+          {row.map(([label, value]) => (
+            <div key={label}>
+              <dt className="text-xs text-stone-500">{label}</dt>
+              <dd className="whitespace-pre-line">{value}</dd>
+            </div>
+          ))}
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** The group's record in the Area Database: its name, then the group's details, then its meeting. */
+function AreaRecord({ view, syncedAt }: { view: AreaRecordView; syncedAt: string | null }) {
+  return (
+    <div className="space-y-3">
+      {view.name && <p className="font-medium">{view.name}</p>}
+      <AreaDetails rows={view.group} />
+      {view.meeting.length > 0 && (
+        <div className="space-y-3 border-t border-stone-200 pt-3">
+          <h3 className="text-xs font-semibold tracking-wide text-stone-500 uppercase">Meeting</h3>
+          <AreaDetails rows={view.meeting} />
+        </div>
+      )}
+      <p className="hint">Synced {formatDateTime(syncedAt)}</p>
+    </div>
+  );
+}
 
 function ContactFields({ contact }: { contact?: Contact }) {
   return (
@@ -61,7 +106,7 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
           {saved && <p className="mt-2 rounded-md bg-green-50 p-2 text-sm text-green-900">Saved.</p>}
         </div>
 
-        <GroupForm key={group.updatedAt} action={saveGroupAction.bind(null, id)} defaults={group} />
+        <GroupForm key={group.updatedAt} action={saveGroupAction.bind(null, id)} defaults={group} areaMatch={areaMatch(group)} />
 
         <section className="card p-0">
           <div className="flex items-center justify-between p-4 pb-2">
@@ -131,17 +176,7 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
         <div className="card text-sm">
           <h2 className="mb-2 text-base">Area Database record</h2>
           {group.areaRecord ? (
-            <>
-              <dl className="space-y-1">
-                {Object.entries(group.areaRecord).map(([k, v]) => (
-                  <div key={k}>
-                    <dt className="text-xs text-stone-500">{k}</dt>
-                    <dd>{String(v)}</dd>
-                  </div>
-                ))}
-              </dl>
-              <p className="hint">Synced {formatDateTime(group.areaSyncedAt)}</p>
-            </>
+            <AreaRecord view={areaRecordView(group.areaRecord)} syncedAt={group.areaSyncedAt} />
           ) : (
             <p className="text-stone-500">
               {group.areaId ? "Not synced yet." : "Add the group's service number to link its Area record."}

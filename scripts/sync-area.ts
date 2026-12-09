@@ -1,49 +1,18 @@
 /**
- * Pulls group service records from the Area Database (Airtable, read-only) and stores them on
- * matching groups. Groups are matched by their GSO / Area service number (groups.area_id).
+ * Imports groups from the Area Database (Airtable) now, instead of waiting for the daily import
+ * the server runs. See lib/area.ts.
  *
- *   AIRTABLE_TOKEN=… AIRTABLE_BASE_ID=… AIRTABLE_TABLE=Groups AIRTABLE_ID_FIELD="Service Number" npm run sync:area
- *
- * The table and field names are placeholders until the Area grants access and we can see the base.
+ *   npm run sync:area
  */
-import { eq } from "drizzle-orm";
-import { db, schema } from "../lib/db";
-import { nowSql } from "../lib/format";
-
-const token = process.env.AIRTABLE_TOKEN;
-const base = process.env.AIRTABLE_BASE_ID;
-const table = process.env.AIRTABLE_TABLE ?? "Groups";
-const idField = process.env.AIRTABLE_ID_FIELD ?? "Service Number";
-const fields = (process.env.AIRTABLE_FIELDS ?? "").split(",").map((f) => f.trim()).filter(Boolean);
+import { areaConfigured, syncArea } from "../lib/area";
 
 async function main() {
-  if (!token || !base) {
+  if (!areaConfigured()) {
     console.log("AIRTABLE_TOKEN and AIRTABLE_BASE_ID are not set; skipping Area sync.");
     return;
   }
-  const records: { id: string; fields: Record<string, unknown> }[] = [];
-  let offset: string | undefined;
-  do {
-    const url = new URL(`https://api.airtable.com/v0/${base}/${encodeURIComponent(table)}`);
-    if (offset) url.searchParams.set("offset", offset);
-    for (const f of fields) url.searchParams.append("fields[]", f);
-    const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
-    if (!res.ok) throw new Error(`Airtable ${res.status}: ${await res.text()}`);
-    const page = (await res.json()) as { records: typeof records; offset?: string };
-    records.push(...page.records);
-    offset = page.offset;
-  } while (offset);
-
-  const byServiceNumber = new Map(records.map((r) => [String(r.fields[idField] ?? "").trim(), r]));
-  let matched = 0;
-  for (const group of db.select().from(schema.groups).all()) {
-    if (!group.areaId) continue;
-    const record = byServiceNumber.get(group.areaId.trim());
-    if (!record) continue;
-    db.update(schema.groups).set({ areaRecord: record.fields, areaSyncedAt: nowSql() }).where(eq(schema.groups.id, group.id)).run();
-    matched++;
-  }
-  console.log(`Fetched ${records.length} Area records; updated ${matched} groups.`);
+  const result = await syncArea();
+  console.log(`Imported ${result?.imported} Area groups; linked ${result?.linked} of ours.`);
 }
 
 main().catch((e) => {

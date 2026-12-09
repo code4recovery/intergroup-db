@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import { DatabaseIcon } from "./database-icon";
 
 export type NavItem = { href: string; label: string; badge?: ReactNode };
 
@@ -51,7 +52,10 @@ export function AdminHeader({ nav, account }: { nav: NavItem[]; account: ReactNo
             {open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
           </svg>
         </button>
-        <nav aria-label="Main" className="-ml-3 hidden items-center gap-1 md:flex">
+        <Link href="/meetings" aria-label="Meeting Database" title="Meeting Database" className="text-stone-900">
+          <DatabaseIcon className="size-6" />
+        </Link>
+        <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
           {links()}
         </nav>
         <div className="ml-auto flex items-center gap-1">{account}</div>

@@ -291,6 +291,8 @@ async function main() {
         formattedAddress: l.address,
         latitude: l.point?.latitude ?? null,
         longitude: l.point?.longitude ?? null,
+        geocodedLatitude: l.point?.latitude ?? null,
+        geocodedLongitude: l.point?.longitude ?? null,
         regionId: l.region ? ensureRegion(l.region) : null,
       })
       .returning()

@@ -15,7 +15,8 @@
     "user:add": "tsx scripts/add-user.ts",
     "sync:area": "tsx scripts/sync-area.ts",
     "compare": "tsx scripts/compare-live.ts",
-    "add-english": "tsx scripts/add-english.ts"
+    "add-english": "tsx scripts/add-english.ts",
+    "icons": "tsx scripts/make-icons.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1187.0",
@@ -23,6 +24,7 @@
     "better-sqlite3": "^13.2.0",
     "csv-parse": "^7.0.3",
     "drizzle-orm": "^0.45.4",
+    "leaflet": "^1.9.4",
     "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -32,6 +34,7 @@
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
     "@types/better-sqlite3": "^9.6.0",
+    "@types/leaflet": "^1.9.23",
     "@types/node": "^22.20.7",
     "@types/react": "^19",
     "@types/react-dom": "^19",

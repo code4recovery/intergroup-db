@@ -5,6 +5,7 @@ import Link from "next/link";
 import { geocodeAction, type GeocodeResponse } from "@/app/(admin)/locations/actions";
 import { Field } from "./field";
 import { MapPin } from "./map-pin";
+import { MAX_PIN_DISTANCE, PIN_TOO_FAR, distanceMeters } from "@/lib/distance";
 
 export type RegionOption = { id: number; label: string };
 export type LocationDefaults = {
@@ -12,6 +13,8 @@ export type LocationDefaults = {
   formattedAddress?: string | null;
   latitude?: number | null;
   longitude?: number | null;
+  geocodedLatitude?: number | null;
+  geocodedLongitude?: number | null;
   regionId?: number | null;
   notes?: string | null;
 };
@@ -33,6 +36,12 @@ export function LocationFields({
   const [address, setAddress] = useState(defaults.formattedAddress ?? "");
   const [lat, setLat] = useState(defaults.latitude?.toString() ?? "");
   const [lng, setLng] = useState(defaults.longitude?.toString() ?? "");
+  // Where the address puts the location: the pin can be dragged up to MAX_PIN_DISTANCE from here.
+  const [geocoded, setGeocoded] = useState(() => {
+    const latitude = defaults.geocodedLatitude ?? defaults.latitude;
+    const longitude = defaults.geocodedLongitude ?? defaults.longitude;
+    return latitude != null && longitude != null ? { latitude, longitude } : null;
+  });
   const [regionId, setRegionId] = useState(defaults.regionId?.toString() ?? "");
   const [lookup, setLookup] = useState<GeocodeResponse | null>(null);
   const [pending, startTransition] = useTransition();
@@ -45,6 +54,7 @@ export function LocationFields({
         setAddress(response.result.formattedAddress);
         setLat(String(response.result.latitude));
         setLng(String(response.result.longitude));
+        setGeocoded({ latitude: response.result.latitude, longitude: response.result.longitude });
         const city = response.result.city?.toLowerCase();
         if (city && !regionId) {
           const match = regions.find((r) => r.label.toLowerCase() === city);
@@ -54,6 +64,9 @@ export function LocationFields({
     });
 
   const hasPin = lat !== "" && lng !== "" && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng));
+  const pin = hasPin ? { latitude: Number(lat), longitude: Number(lng) } : null;
+  const center = geocoded ?? pin;
+  const tooFar = Boolean(pin && center && distanceMeters(center, pin) > MAX_PIN_DISTANCE + 1);
 
   return (
     <div className="space-y-3">
@@ -96,18 +109,23 @@ export function LocationFields({
           )}
         </p>
       )}
-      {hasPin && (
-        <MapPin
-          latitude={Number(lat)}
-          longitude={Number(lng)}
-          onMove={(a, b) => {
-            setLat(String(a));
-            setLng(String(b));
-          }}
-        />
+      {pin && center && (
+        <div className="space-y-1">
+          <MapPin
+            pin={pin}
+            center={center}
+            onMove={(p) => {
+              setLat(String(p.latitude));
+              setLng(String(p.longitude));
+            }}
+          />
+          <p className="hint">Drag the pin to the entrance if the address puts it in the wrong spot. It can move up to {MAX_PIN_DISTANCE} m.</p>
+        </div>
       )}
+      <input type="hidden" name={`${prefix}geocodedLatitude`} value={geocoded?.latitude ?? ""} />
+      <input type="hidden" name={`${prefix}geocodedLongitude`} value={geocoded?.longitude ?? ""} />
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Latitude" name={`${prefix}latitude`}>
+        <Field label="Latitude" name={`${prefix}latitude`} error={errors[`${prefix}latitude`] ?? (tooFar ? PIN_TOO_FAR : undefined)}>
           <input id={`${prefix}latitude`} name={`${prefix}latitude`} className="input" value={lat} onChange={(e) => setLat(e.target.value)} />
         </Field>
         <Field label="Longitude" name={`${prefix}longitude`}>

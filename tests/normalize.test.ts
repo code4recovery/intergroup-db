@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clean, cleanEmail, cleanNotes, cleanUrl, cleanVenmo, groupKey, isApproximateAddress, parseDay, parseTime, slugify } from "@/lib/normalize";
+import { clean, cleanEmail, cleanServiceNumber, cleanNotes, cleanUrl, cleanVenmo, groupKey, isApproximateAddress, parseDay, parseTime, slugify } from "@/lib/normalize";
 import { dayName, formatTime } from "@/lib/format";
 
 describe("clean", () => {
@@ -106,5 +106,24 @@ describe("format", () => {
     expect(formatTime("00:05")).toBe("12:05 AM");
     expect(formatTime("12:00")).toBe("12:00 PM");
     expect(formatTime(null)).toBe("");
+  });
+});
+
+describe("cleanServiceNumber", () => {
+  it("pads to nine digits", () => {
+    expect(cleanServiceNumber("123")).toBe("000000123");
+    expect(cleanServiceNumber(" 123 456 ")).toBe("000123456");
+    expect(cleanServiceNumber("000654321")).toBe("000654321");
+    expect(cleanServiceNumber("987654321")).toBe("987654321");
+  });
+  it("treats empty as no number", () => {
+    expect(cleanServiceNumber("")).toBeNull();
+    expect(cleanServiceNumber("  ")).toBeNull();
+    expect(cleanServiceNumber(null)).toBeNull();
+  });
+  it("rejects anything that isn't 1–9 digits", () => {
+    expect(cleanServiceNumber("12a")).toBeUndefined();
+    expect(cleanServiceNumber("123-456")).toBeUndefined();
+    expect(cleanServiceNumber("1234567890")).toBeUndefined();
   });
 });
