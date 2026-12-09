@@ -1,6 +1,17 @@
 {
   "name": "intergroup-db",
   "version": "0.1.0",
+  "description": "Meeting database for an AA intergroup: staff edit meetings, groups and locations, and it publishes a Meeting Guide JSON feed for TSML UI and the Meeting Guide app.",
+  "license": "MIT",
+  "author": "Code for Recovery",
+  "homepage": "https://github.com/code4recovery/intergroup-db#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/code4recovery/intergroup-db.git"
+  },
+  "bugs": {
+    "url": "https://github.com/code4recovery/intergroup-db/issues"
+  },
   "private": true,
   "scripts": {
     "dev": "next dev",

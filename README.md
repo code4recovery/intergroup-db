@@ -128,3 +128,7 @@ The server checks hourly and when it starts, and imports when the last import is
   number links it right away.
 - `npm run sync:area` imports now (pass the `AIRTABLE_*` settings, for example with
   `npx tsx --env-file=.env.local scripts/sync-area.ts`).
+
+## License
+
+[MIT](LICENSE) © Code for Recovery
