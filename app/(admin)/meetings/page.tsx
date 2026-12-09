@@ -80,8 +80,13 @@ type MeetingListRow = ReturnType<typeof findMeetings>["rows"][number];
 function MeetingRow({ row: { meeting, location, group: g } }: { row: MeetingListRow }) {
   return (
     <tr>
-      <td className="whitespace-nowrap">{dayName(meeting.day)}</td>
-      <td className="whitespace-nowrap tabular-nums">{formatTime(meeting.time)}</td>
+      {/* Phones get one column with the day over the time; wider screens get two. */}
+      <td className="whitespace-nowrap md:hidden">
+        {dayName(meeting.day)}
+        <div className="tabular-nums text-stone-600">{formatTime(meeting.time)}</div>
+      </td>
+      <td className="hidden whitespace-nowrap md:table-cell">{dayName(meeting.day)}</td>
+      <td className="hidden whitespace-nowrap tabular-nums md:table-cell">{formatTime(meeting.time)}</td>
       <td>
         {/* gap (not margin) so a badge that wraps to the next line isn't indented */}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -146,8 +151,9 @@ export default async function MeetingsPage({ searchParams }: PageProps<"/meeting
         <table className="table">
           <thead>
             <tr>
-              <th>Day</th>
-              <th>Time</th>
+              <th className="md:hidden">When</th>
+              <th className="hidden md:table-cell">Day</th>
+              <th className="hidden md:table-cell">Time</th>
               <th>Name</th>
               <th>Location</th>
               <th>Group</th>
