@@ -3,10 +3,6 @@
 app = "intergroup-db"
 primary_region = "sjc"
 
-[build.args]
-  # Public (browser) keys are baked in at build time. Set them here or with --build-arg.
-  NEXT_PUBLIC_TURNSTILE_SITE_KEY = ""
-
 [env]
   # Used in sign-in links. Change to https://db.aasanjose.org once that domain points here (fly certs add).
   APP_URL = "https://intergroup-db.fly.dev"

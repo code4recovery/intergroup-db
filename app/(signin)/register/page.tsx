@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getUser, registrationEnabled } from "@/lib/auth";
 import { SignInCard } from "../sign-in-card";
+import { turnstileSiteKey } from "@/lib/turnstile";
 import { RegisterForm } from "./register-form";
 
 export const metadata: Metadata = { title: "Create an account" };
@@ -25,7 +26,7 @@ export default async function RegisterPage() {
         </>
       }
     >
-      <RegisterForm />
+      <RegisterForm turnstileSiteKey={turnstileSiteKey()} />
     </SignInCard>
   );
 }

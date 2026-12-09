@@ -93,7 +93,7 @@ fly storage create --public -n intergroup-db-feed   # public Tigris bucket for t
 fly storage create -n intergroup-db-backups         # private bucket for backups; copy the keys it prints into the next command
 fly secrets set BACKUP_BUCKET_NAME=intergroup-db-backups BACKUP_ACCESS_KEY_ID=… BACKUP_SECRET_ACCESS_KEY=… \
   RESEND_API_KEY=… EMAIL_FROM="Meeting Database <noreply@aasanjose.org>" OFFICE_EMAIL=… \
-  TURNSTILE_SECRET_KEY=… AIRTABLE_TOKEN=… AIRTABLE_BASE_ID=…
+  TURNSTILE_SITE_KEY=… TURNSTILE_SECRET_KEY=… AIRTABLE_TOKEN=… AIRTABLE_BASE_ID=…
 fly deploy --ha=false                   # one machine only: the database is on its volume
 fly ssh console -C "npm run import"
 fly ssh console -C "npm run user:add -- you@example.org 'Your Name' admin"
