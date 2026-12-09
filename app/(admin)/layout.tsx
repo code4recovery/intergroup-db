@@ -14,7 +14,7 @@ async function PendingCount() {
     .from(schema.requests)
     .where(eq(schema.requests.status, "pending"))
     .get()!.n;
-  return n ? <span className="ml-1.5 rounded-full bg-amber-500 px-1.5 text-xs font-semibold text-white">{n}</span> : null;
+  return n ? <span className="ml-1.5 rounded-full bg-primary-soft px-1.5 text-xs font-semibold text-on-primary-soft">{n}</span> : null;
 }
 
 async function UserMenu() {

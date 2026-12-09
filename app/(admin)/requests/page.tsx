@@ -6,6 +6,7 @@ import { db, schema } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
 import { pageOf, pageOfIds } from "@/lib/paging";
 import { InfiniteRows } from "@/components/infinite-rows";
+import { ExternalLinkIcon } from "@/components/external-link-icon";
 
 // Admin pages read the session and live data on every request.
 export const instant = false;
@@ -68,14 +69,21 @@ export default async function RequestsPage({ searchParams }: PageProps<"/request
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1>Requests</h1>
-        <Link href="/submit" className="text-sm link" target="_blank">
-          Open the public form ↗
-        </Link>
+        <a href="/submit" className="btn" target="_blank" rel="noopener noreferrer">
+          Open the public form
+          <ExternalLinkIcon />
+          <span className="sr-only">(opens in a new window)</span>
+        </a>
       </div>
       {params.done && <p className="rounded-md bg-green-50 p-2 text-sm text-green-900">Request #{params.done} is done.</p>}
-      <nav className="flex gap-2">
+      <nav className="segmented" aria-label="Request status">
         {STATUSES.map((s) => (
-          <Link key={s} href={`/requests?status=${s}`} className={`btn ${s === status ? "btn-primary" : ""}`}>
+          <Link
+            key={s}
+            href={`/requests?status=${s}`}
+            className={`btn ${s === status ? "btn-primary" : ""}`}
+            aria-current={s === status ? "page" : undefined}
+          >
             {s[0].toUpperCase() + s.slice(1)}
           </Link>
         ))}
