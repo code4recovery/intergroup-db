@@ -1,4 +1,5 @@
-# fly.io app for db.aasanjose.org. Create with `fly launch --no-deploy` and adjust the app name.
+# Fly.io app for the meeting database. See "Deploying to Fly.io" in README.md.
+# Run exactly one machine: the SQLite database lives on that machine's volume.
 app = "intergroup-db"
 primary_region = "sjc"
 
@@ -9,7 +10,8 @@ primary_region = "sjc"
   NEXT_PUBLIC_TURNSTILE_SITE_KEY = ""
 
 [env]
-  APP_URL = "https://db.aasanjose.org"
+  # Used in sign-in links. Change to https://db.aasanjose.org once that domain points here (fly certs add).
+  APP_URL = "https://intergroup-db.fly.dev"
   DATABASE_PATH = "/data/app.db"
   TIMEZONE = "America/Los_Angeles"
 
@@ -23,6 +25,13 @@ primary_region = "sjc"
   auto_stop_machines = "stop"
   auto_start_machines = true
   min_machines_running = 0
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/login"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "20s"
 
 [[vm]]
   size = "shared-cpu-1x"

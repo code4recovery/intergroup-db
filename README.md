@@ -56,22 +56,40 @@ Normalization:
 
 ## Deploying to Fly.io
 
+One machine with a 1 GB volume for the SQLite database (`fly.toml`). The image builds on Fly's
+remote builder, so Docker isn't needed locally.
+
+**First time**
+
 ```bash
-fly launch --no-deploy                 # keep fly.toml; creates the app
-fly volumes create data --region sjc --size 1
-fly storage create --public            # public Tigris bucket for the feed; sets BUCKET_NAME and AWS_* secrets
-fly storage create -n <app>-backups    # private bucket for backups; copy the keys it prints into the next command
-fly secrets set BACKUP_BUCKET_NAME=<app>-backups BACKUP_ACCESS_KEY_ID=… BACKUP_SECRET_ACCESS_KEY=… \
+fly apps create intergroup-db           # name must match `app` in fly.toml
+fly volumes create data --region sjc --size 1 --yes
+fly storage create --public -n intergroup-db-feed   # public Tigris bucket for the feed; sets BUCKET_NAME and AWS_* secrets
+fly storage create -n intergroup-db-backups         # private bucket for backups; copy the keys it prints into the next command
+fly secrets set BACKUP_BUCKET_NAME=intergroup-db-backups BACKUP_ACCESS_KEY_ID=… BACKUP_SECRET_ACCESS_KEY=… \
   RESEND_API_KEY=… EMAIL_FROM="Meeting Database <noreply@aasanjose.org>" OFFICE_EMAIL=… \
-  GOOGLE_MAPS_API_KEY=… TURNSTILE_SECRET_KEY=…
-fly deploy
-fly ssh console -C "npm run user:add -- manager@aasanjose.org 'Office Manager' admin"
+  GOOGLE_MAPS_API_KEY=… TURNSTILE_SECRET_KEY=… AIRTABLE_TOKEN=… AIRTABLE_BASE_ID=…
+fly deploy --ha=false                   # one machine only: the database is on its volume
+fly ssh console -C "npm run import"
+fly ssh console -C "npm run user:add -- you@example.org 'Your Name' admin"
 ```
 
-- The database lives on the `/data` volume and is continuously backed up by Litestream to the private `BACKUP_BUCKET_NAME` bucket; on a fresh volume it is restored automatically.
-- Point `feed.aasanjose.org` at it (Tigris custom domain), then the feed is at `https://feed.aasanjose.org/meetings.json`.
-- Point `db.aasanjose.org` at the Fly app (`fly certs add db.aasanjose.org`).
-- For the first production import, copy the CSV up or run `fly ssh console -C "npm run import"`.
+- Every secret is optional: without `RESEND_API_KEY`, sign-in links are printed to `fly logs`;
+  without the backup keys the app runs without backups (the start script says so in the log).
+- Public browser keys (Google Maps, Turnstile site key) go in `[build.args]` in `fly.toml`.
+- The database is continuously backed up by Litestream to the private bucket; a fresh volume is
+  restored from it automatically on start.
+- Custom domains: `fly certs add db.aasanjose.org`, point DNS at the app, then change `APP_URL` in
+  `fly.toml`. Point `feed.aasanjose.org` at the feed bucket (Tigris custom domain).
+
+**After that**, pushes to `main` deploy automatically (`.github/workflows/fly-deploy.yml`) once
+the repository has a `FLY_API_TOKEN` secret:
+
+```bash
+fly tokens create deploy -x 999999h | gh secret set FLY_API_TOKEN
+```
+
+Or deploy by hand with `fly deploy`.
 
 ## Area Database
 
