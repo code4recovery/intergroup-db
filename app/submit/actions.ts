@@ -5,7 +5,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import type { RequestData } from "@/lib/db/schema";
 import { appUrl, sendEmail } from "@/lib/email";
-import { LANGUAGE_REQUIRED, MEETING_TYPES, hasLanguage } from "@/lib/meeting-types";
+import { LANGUAGE_REQUIRED, MEETING_TYPES, hasLanguage, typesProblem } from "@/lib/meeting-types";
 import { clean, cleanEmail, cleanNotes, cleanUrl, cleanVenmo, parseTime } from "@/lib/normalize";
 import { meetingAsRequestData, REQUEST_FIELDS, sameValue } from "@/lib/requests";
 import { verifyTurnstile } from "@/lib/turnstile";
@@ -72,7 +72,9 @@ export async function submitRequest(_prev: SubmitState, form: FormData): Promise
       paypal: clean(form.get("paypal")),
     };
     if (!data.name) errors.name = "Meeting name is required.";
-    if (!hasLanguage(data.types ?? [])) errors.types = LANGUAGE_REQUIRED;
+    const currentTypes = kind === "change" && meetingId ? meetingAsRequestData(meetingId).types ?? [] : [];
+    const typesError = hasLanguage(data.types ?? []) ? typesProblem(data.types ?? [], currentTypes) : LANGUAGE_REQUIRED;
+    if (typesError) errors.types = typesError;
     if (data.day != null && !data.time) errors.time = "Start time is required.";
     if (attendance !== "online" && !data.address) errors.address = "Address is required for in-person meetings.";
     if (attendance === "online" && !data.city) errors.city = "Which city is the meeting based in?";

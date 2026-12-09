@@ -147,7 +147,7 @@ export function SubmitForm({
             </div>
             <div className="space-y-3">
               <p className="label">Meeting types</p>
-              <TypeCheckboxes defaultChecked={data.types ?? []} inUse={typesInUse} omitSections={["Status"]} error={errors.types} />
+              <TypeCheckboxes defaultChecked={data.types ?? []} inUse={typesInUse} omitSections={["Status"]} showAllToggle={false} error={errors.types} />
             </div>
             <Field label="Notes" name="notes" hint="Shown publicly. Please don't include last names.">
               <textarea id="notes" name="notes" className="input" rows={3} defaultValue={data.notes ?? ""} />

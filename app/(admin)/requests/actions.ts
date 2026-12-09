@@ -31,7 +31,7 @@ export async function approveWithEditsAction(id: number, _prev: FormState, form:
   const user = await requireUser();
   const request = pending(id);
   try {
-    const meetingId = await saveMeeting(request.meetingId, readMeetingForm(form, user.id), user.id, id);
+    const meetingId = await saveMeeting(request.meetingId, readMeetingForm(form, user.id, request.meetingId), user.id, id);
     markApprovedAfterEdit(request, meetingId, user.id);
   } catch (e) {
     if (e instanceof ValidationError) return { error: "Please fix the highlighted fields.", fields: e.fields };

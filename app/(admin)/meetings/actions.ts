@@ -9,7 +9,7 @@ export async function saveMeetingAction(id: number | null, _prev: FormState, for
   const user = await requireUser();
   let meetingId: number;
   try {
-    meetingId = await saveMeeting(id, readMeetingForm(form, user.id), user.id);
+    meetingId = await saveMeeting(id, readMeetingForm(form, user.id, id), user.id);
   } catch (e) {
     if (e instanceof ValidationError) return { error: "Please fix the highlighted fields.", fields: e.fields };
     throw e;
