@@ -1,0 +1,29 @@
+# fly.io app for db.aasanjose.org. Create with `fly launch --no-deploy` and adjust the app name.
+app = "intergroup-db"
+primary_region = "sjc"
+
+[build.args]
+  # Public (browser) keys are baked in at build time. Set them here or with --build-arg.
+  NEXT_PUBLIC_GOOGLE_MAPS_API_KEY = ""
+  NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID = ""
+  NEXT_PUBLIC_TURNSTILE_SITE_KEY = ""
+
+[env]
+  APP_URL = "https://db.aasanjose.org"
+  DATABASE_PATH = "/data/app.db"
+  TIMEZONE = "America/Los_Angeles"
+
+[mounts]
+  source = "data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

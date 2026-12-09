@@ -1,0 +1,81 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { eq } from "drizzle-orm";
+import { requireUser } from "@/lib/auth";
+import { db, schema } from "@/lib/db";
+import { formatDateTime } from "@/lib/format";
+import { formOptions } from "@/lib/options";
+import { MeetingForm } from "@/components/meeting-form";
+import { HistoryList } from "@/components/history-list";
+import { archiveMeetingAction, saveMeetingAction } from "../actions";
+
+// Admin pages read the session and live data on every request.
+export const instant = false;
+
+export const metadata: Metadata = { title: "Edit meeting" };
+
+export default async function MeetingPage({ params, searchParams }: PageProps<"/meetings/[id]">) {
+  await requireUser();
+  const id = Number((await params).id);
+  const { saved } = await searchParams;
+  const meeting = db.select().from(schema.meetings).where(eq(schema.meetings.id, id)).get();
+  if (!meeting) notFound();
+  const group = meeting.groupId ? db.select().from(schema.groups).where(eq(schema.groups.id, meeting.groupId)).get() : null;
+  const location = meeting.locationId ? db.select().from(schema.locations).where(eq(schema.locations.id, meeting.locationId)).get() : null;
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
+      <div className="space-y-4">
+        <div>
+          <Link href="/meetings" className="text-sm text-stone-500 hover:underline">
+            ← Meetings
+          </Link>
+          <h1 className="mt-1">{meeting.name}</h1>
+          {meeting.archivedAt && (
+            <p className="mt-2 rounded-md bg-amber-50 p-2 text-sm text-amber-900">
+              Archived {formatDateTime(meeting.archivedAt)}. It is hidden from the public list.
+            </p>
+          )}
+          {saved && <p className="mt-2 rounded-md bg-green-50 p-2 text-sm text-green-900">Saved. The public list has been updated.</p>}
+        </div>
+        <MeetingForm
+          key={meeting.updatedAt}
+          action={saveMeetingAction.bind(null, id)}
+          {...formOptions()}
+          defaults={{ ...meeting, groupName: group?.name }}
+        />
+      </div>
+      <aside className="space-y-4">
+        <div className="card space-y-2 text-sm">
+          {group && (
+            <p>
+              Group:{" "}
+              <Link className="link" href={`/groups/${group.id}`}>
+                {group.name}
+              </Link>
+            </p>
+          )}
+          {location && (
+            <p>
+              Location:{" "}
+              <Link className="link" href={`/locations/${location.id}`}>
+                {location.name ?? location.formattedAddress}
+              </Link>
+            </p>
+          )}
+          <p className="text-stone-500">Last updated {formatDateTime(meeting.updatedAt)}</p>
+          <form action={archiveMeetingAction.bind(null, id, !meeting.archivedAt)}>
+            <button className={meeting.archivedAt ? "btn" : "btn btn-danger"}>
+              {meeting.archivedAt ? "Restore meeting" : "Archive meeting"}
+            </button>
+          </form>
+        </div>
+        <div className="card">
+          <h2 className="mb-2 text-base">History</h2>
+          <HistoryList entityType="meeting" entityId={id} />
+        </div>
+      </aside>
+    </div>
+  );
+}

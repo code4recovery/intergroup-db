@@ -1,0 +1,14 @@
+# Continuous SQLite backups to a private Tigris bucket, separate from the app's volume
+# and from the public feed bucket.
+dbs:
+  - path: ${DATABASE_PATH}
+    replicas:
+      - type: s3
+        bucket: ${BACKUP_BUCKET_NAME}
+        path: app.db
+        endpoint: https://fly.storage.tigris.dev
+        region: auto
+        force-path-style: true
+        access-key-id: ${BACKUP_ACCESS_KEY_ID}
+        secret-access-key: ${BACKUP_SECRET_ACCESS_KEY}
+        retention: 720h

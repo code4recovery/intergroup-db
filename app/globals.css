@@ -1,26 +1,156 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
+/* Background for cards, inputs and the header, and the primary (accent) color.
+   To try another accent, change the --color-primary* values here and in the dark block below. */
+@theme {
+  --color-surface: #fff;
+  --color-primary: oklch(80% 0.15 84); /* gold: primary buttons, focus rings */
+  --color-primary-hover: oklch(75% 0.15 80);
+  --color-on-primary: oklch(21.6% 0.006 56.043); /* text on primary buttons */
+  --color-primary-text: oklch(50% 0.11 70); /* links: deeper gold for contrast on white */
+}
+
+:root {
+  color-scheme: light;
+}
+
+/* Dark mode follows the system setting. The neutral and status palettes are mirrored
+   (50 ↔ 950, 100 ↔ 900, …), so existing classes like bg-stone-50 or text-amber-900
+   keep their contrast without per-element dark: variants. */
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    color-scheme: dark;
+    /* Darker than stone-900 so borders (stone-800) stand out against cards and tables. */
+    --color-surface: oklch(18% 0.005 56);
+    --color-primary-hover: oklch(85% 0.14 88);
+    --color-primary-text: oklch(83% 0.13 86);
+    --color-stone-50: oklch(14.7% 0.004 49.25);
+    --color-stone-100: oklch(21.6% 0.006 56.043);
+    --color-stone-200: oklch(26.8% 0.007 34.298);
+    --color-stone-300: oklch(37.4% 0.01 67.558);
+    --color-stone-400: oklch(44.4% 0.011 73.639);
+    --color-stone-500: oklch(55.3% 0.013 58.071);
+    --color-stone-600: oklch(70.9% 0.01 56.259);
+    --color-stone-700: oklch(86.9% 0.005 56.366);
+    --color-stone-800: oklch(92.3% 0.003 48.717);
+    --color-stone-900: oklch(97% 0.001 106.424);
+    --color-stone-950: oklch(98.5% 0.001 106.423);
+    --color-amber-50: oklch(27.9% 0.077 45.635);
+    --color-amber-100: oklch(41.4% 0.112 45.904);
+    --color-amber-200: oklch(47.3% 0.137 46.201);
+    --color-amber-300: oklch(55.5% 0.163 48.998);
+    --color-amber-400: oklch(66.6% 0.179 58.318);
+    --color-amber-500: oklch(76.9% 0.188 70.08);
+    --color-amber-600: oklch(82.8% 0.189 84.429);
+    --color-amber-700: oklch(87.9% 0.169 91.605);
+    --color-amber-800: oklch(92.4% 0.12 95.746);
+    --color-amber-900: oklch(96.2% 0.059 95.617);
+    --color-amber-950: oklch(98.7% 0.022 95.277);
+    --color-red-50: oklch(25.8% 0.092 26.042);
+    --color-red-100: oklch(39.6% 0.141 25.723);
+    --color-red-200: oklch(44.4% 0.177 26.899);
+    --color-red-300: oklch(50.5% 0.213 27.518);
+    --color-red-400: oklch(57.7% 0.245 27.325);
+    --color-red-500: oklch(63.7% 0.237 25.331);
+    --color-red-600: oklch(70.4% 0.191 22.216);
+    --color-red-700: oklch(80.8% 0.114 19.571);
+    --color-red-800: oklch(88.5% 0.062 18.334);
+    --color-red-900: oklch(93.6% 0.032 17.717);
+    --color-red-950: oklch(97.1% 0.013 17.38);
+    --color-green-50: oklch(26.6% 0.065 152.934);
+    --color-green-100: oklch(39.3% 0.095 152.535);
+    --color-green-200: oklch(44.8% 0.119 151.328);
+    --color-green-300: oklch(52.7% 0.154 150.069);
+    --color-green-400: oklch(62.7% 0.194 149.214);
+    --color-green-500: oklch(72.3% 0.219 149.579);
+    --color-green-600: oklch(79.2% 0.209 151.711);
+    --color-green-700: oklch(87.1% 0.15 154.449);
+    --color-green-800: oklch(92.5% 0.084 155.995);
+    --color-green-900: oklch(96.2% 0.044 156.743);
+    --color-green-950: oklch(98.2% 0.018 155.826);
   }
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  @apply bg-stone-50 text-stone-900 antialiased;
+}
+
+/* Form controls are always 16px: iOS Safari zooms in on focus when they're smaller. */
+@layer base {
+  input,
+  select,
+  textarea {
+    font-size: 1rem;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-stone-300 bg-surface px-3 py-1.5 text-sm font-medium text-stone-800 shadow-xs hover:bg-stone-100 dark:hover:bg-stone-200 disabled:opacity-50 cursor-pointer;
+  }
+  .btn-primary {
+    @apply border-primary bg-primary text-on-primary hover:border-primary-hover hover:bg-primary-hover;
+  }
+  .btn-danger {
+    @apply border-red-300 text-red-700 hover:bg-red-50;
+  }
+  .input {
+    @apply block w-full rounded-md border border-stone-300 bg-surface px-2.5 py-1.5 text-base shadow-xs focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30;
+  }
+  /* Dropdowns draw their own chevron (in the text color) so it sits inset from the right edge. */
+  select.input {
+    @apply appearance-none bg-no-repeat pr-9;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2378716c' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
+    background-position: right 0.625rem center;
+    background-size: 1.125rem;
+  }
+  .label {
+    @apply mb-1 block text-sm font-medium text-stone-700;
+  }
+  .hint {
+    @apply mt-1 text-xs text-stone-500;
+  }
+  .error {
+    @apply mt-1 text-xs text-red-700;
+  }
+  .card {
+    @apply rounded-lg border border-stone-200 bg-surface p-5 shadow-xs;
+  }
+  .table {
+    @apply w-full text-left text-sm;
+  }
+  .table th {
+    @apply border-b border-stone-300 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-stone-500;
+  }
+  .table td {
+    @apply border-b border-stone-200 px-3 py-3 align-top;
+  }
+  .table tbody tr:last-child td {
+    @apply border-b-0;
+  }
+  /* A row whose main link has .row-link is clickable anywhere: the link's ::after covers the row. */
+  .table tbody tr:has(.row-link) {
+    @apply relative cursor-pointer hover:bg-stone-50 dark:hover:bg-stone-200;
+  }
+  .row-link::after {
+    content: "";
+    @apply absolute inset-0;
+  }
+  .link {
+    @apply text-primary-text hover:underline;
+  }
+  .badge {
+    @apply inline-block rounded bg-stone-100 dark:bg-stone-200 px-1.5 py-0.5 text-xs text-stone-700;
+  }
+  h1 {
+    @apply text-2xl font-semibold tracking-tight;
+  }
+  h2 {
+    @apply text-lg font-semibold;
+  }
 }
