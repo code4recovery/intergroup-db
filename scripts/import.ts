@@ -26,6 +26,7 @@ import {
   slugify,
 } from "../lib/normalize";
 import { publishFeed } from "../lib/feed";
+import { localToUtc } from "../lib/format";
 
 const SHEET_ID = process.env.SHEET_ID ?? "12Ga8uwMG4WJ8pZ_SEU7vNETp_aQZ-2yNVsYDFqIwHyE";
 const SHEET_GID = process.env.SHEET_GID ?? "0";
@@ -328,8 +329,9 @@ async function main() {
     const address = clean(r["Formatted Address"]);
     const point = coords(r["Coordinates"]);
     const updated = clean(r["Updated"]);
+    // The sheet has only a date, a local one: store midnight that day in California, in UTC.
     const updatedAt = updated && !Number.isNaN(Date.parse(updated))
-      ? new Date(updated).toISOString().slice(0, 10) + " 00:00:00"
+      ? localToUtc(new Date(updated).toISOString().slice(0, 10) + " 00:00:00")
       : undefined;
 
     const types = parseTypes(r["Types"] ?? "", slug);
@@ -368,6 +370,17 @@ async function main() {
       .get();
     db.insert(schema.changes).values({ entityType: "meeting", entityId: meeting.id, action: "import" }).run();
     imported++;
+  }
+
+  // The sheet has no dates for groups and locations: date each by its oldest meeting, not the import,
+  // so they never make a meeting look newer in the feed.
+  for (const table of ["groups", "locations"]) {
+    const key = table === "groups" ? "group_id" : "location_id";
+    db.run(
+      sql.raw(`UPDATE ${table} SET created_at = m.updated, updated_at = m.updated
+        FROM (SELECT ${key} AS id, min(updated_at) AS updated FROM meetings GROUP BY ${key}) AS m
+        WHERE m.id = ${table}.id`),
+    );
   }
 
   console.log(`\nImported ${imported} meetings, ${groupIds.size} groups, ${locationIds.size} locations.`);

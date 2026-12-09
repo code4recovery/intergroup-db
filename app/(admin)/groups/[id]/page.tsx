@@ -6,6 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { db, schema } from "@/lib/db";
 import { dayName, formatDateTime, formatTime } from "@/lib/format";
 import { GroupForm } from "@/components/group-form";
+import { Panel } from "@/components/panel";
 import { HistoryList } from "@/components/history-list";
 import { deleteContactAction, saveContactAction, saveGroupAction } from "../actions";
 import type { Contact } from "@/lib/data";
@@ -44,18 +45,11 @@ function AreaDetails({ rows }: { rows: AreaRecordRow[] }) {
 }
 
 /** The group's record in the Area Database: its name, then the group's details, then its meeting. */
-function AreaRecord({ view, syncedAt }: { view: AreaRecordView; syncedAt: string | null }) {
+function AreaRecord({ view }: { view: AreaRecordView }) {
   return (
     <div className="space-y-3">
       {view.name && <p className="font-medium">{view.name}</p>}
-      <AreaDetails rows={view.group} />
-      {view.meeting.length > 0 && (
-        <div className="space-y-3 border-t border-stone-200 pt-3">
-          <h3 className="text-xs font-semibold tracking-wide text-stone-500 uppercase">Meeting</h3>
-          <AreaDetails rows={view.meeting} />
-        </div>
-      )}
-      <p className="hint">Synced {formatDateTime(syncedAt)}</p>
+      <AreaDetails rows={[...view.group, ...view.meeting]} />
     </div>
   );
 }
@@ -173,20 +167,22 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
       </div>
 
       <aside className="space-y-4">
-        <div className="card text-sm">
-          <h2 className="mb-2 text-base">Area Database record</h2>
+        <Panel
+          title="Area record"
+          className="text-sm"
+          footer={group.areaRecord && group.areaSyncedAt ? `Synced ${formatDateTime(group.areaSyncedAt)}` : undefined}
+        >
           {group.areaRecord ? (
-            <AreaRecord view={areaRecordView(group.areaRecord)} syncedAt={group.areaSyncedAt} />
+            <AreaRecord view={areaRecordView(group.areaRecord)} />
           ) : (
             <p className="text-stone-500">
               {group.areaId ? "Not synced yet." : "Add the group's service number to link its Area record."}
             </p>
           )}
-        </div>
-        <div className="card">
-          <h2 className="mb-2 text-base">History</h2>
+        </Panel>
+        <Panel title="History">
           <HistoryList entityType="group" entityId={id} />
-        </div>
+        </Panel>
       </aside>
     </div>
   );

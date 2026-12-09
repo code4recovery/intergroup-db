@@ -49,7 +49,7 @@ export default async function EditRequestPage({ params }: PageProps<"/requests/[
           The address isn&apos;t a saved location yet. Use “Find on map” to confirm it, or pick a saved location.
         </p>
       )}
-      <MeetingForm action={approveWithEditsAction.bind(null, id)} {...formOptions()} defaults={defaults} submitLabel="Save and approve" isNew={!meeting} />
+      <MeetingForm action={approveWithEditsAction.bind(null, id)} {...formOptions()} defaults={defaults} submitLabel="Save and approve" />
     </div>
   );
 }

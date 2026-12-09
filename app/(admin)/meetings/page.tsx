@@ -3,13 +3,14 @@ import Link from "next/link";
 import { eq } from "drizzle-orm";
 import { requireUser } from "@/lib/auth";
 import { db, schema } from "@/lib/db";
-import { DAYS, dayName, formatTime } from "@/lib/format";
+import { dayName, formatTime } from "@/lib/format";
 import { MEETING_TYPES } from "@/lib/meeting-types";
 import { listRegions } from "@/lib/regions";
 import { AutoSubmitForm } from "@/components/auto-submit-form";
 import { SearchInput } from "@/components/search-input";
 import { InfiniteRows } from "@/components/infinite-rows";
 import { pageOf, pageOfIds } from "@/lib/paging";
+import { matchesSearch, searchWords } from "@/lib/search";
 
 // Admin pages read the session and live data on every request.
 export const instant = false;
@@ -18,18 +19,17 @@ export const metadata: Metadata = { title: "Meetings" };
 
 type SearchParams = Awaited<PageProps<"/meetings">["searchParams"]>;
 
-/** All meetings, and those matching the filters in the URL, in day/time/name order. */
+/**
+ * All meetings, and those to list, in day/time/name order: without a search, the ones that aren't
+ * archived; with one, every match, archived or not. Besides the name, location, address and group
+ * (with its service number and intergroup ID), the search knows each meeting's day, time, region (and the regions it's in), type names and
+ * "online". Words of type names match whole words only, so "men" finds Men meetings but not "Mental".
+ */
 function findMeetings(params: SearchParams) {
-  const get = (k: string) => (typeof params[k] === "string" ? (params[k] as string) : "");
-  const q = get("q").toLowerCase();
-  const day = get("day");
-  const region = get("region");
-  const type = get("type");
-  const archived = get("archived") === "1";
-
-  const regions = listRegions();
-  const regionLabel = new Map(regions.map((r) => [r.id, r.label]));
-  const selectedRegion = regions.find((r) => String(r.id) === region);
+  const q = typeof params.q === "string" ? params.q : "";
+  const regionPathById = new Map(listRegions().map((r) => [r.id, r.path]));
+  // Words of type names ("men", "open", "speaker"…) match whole words only.
+  const typeWords = new Set(Object.values(MEETING_TYPES).flatMap(searchWords));
 
   const all = db
     .select({ meeting: schema.meetings, location: schema.locations, group: schema.groups })
@@ -40,20 +40,30 @@ function findMeetings(params: SearchParams) {
 
   const rows = all
     .filter(({ meeting, location, group: g }) => {
-      if (archived !== Boolean(meeting.archivedAt)) return false;
-      if (day !== "" && String(meeting.day) !== day) return false;
-      if (type && !meeting.types.includes(type)) return false;
-      if (selectedRegion) {
-        const label = regionLabel.get((location ? location.regionId : meeting.regionId) ?? -1) ?? "";
-        if (label !== selectedRegion.label && !label.startsWith(`${selectedRegion.label} > `)) return false;
-      }
-      if (q) {
-        const haystack = [meeting.name, meeting.slug, meeting.notes, location?.name, location?.formattedAddress, meeting.approximateAddress, g?.name]
-          .join(" ")
-          .toLowerCase();
-        if (!haystack.includes(q)) return false;
-      }
-      return true;
+      if (!searchWords(q).length) return !meeting.archivedAt;
+      const words = searchWords(
+        [
+          meeting.name,
+          meeting.slug,
+          meeting.notes,
+          location?.name,
+          location?.formattedAddress,
+          meeting.approximateAddress,
+          g?.name,
+          // The group's IDs, also without leading zeros or letters, so "43294" finds 000043294
+          // and "70951" finds id70951.
+          g?.areaId,
+          g?.areaId?.replace(/^0+/, ""),
+          g?.intergroupId,
+          g?.intergroupId?.replace(/^\D+/, ""),
+          dayName(meeting.day),
+          formatTime(meeting.time),
+          ...(regionPathById.get((location ? location.regionId : meeting.regionId) ?? -1) ?? []),
+          ...meeting.types.map((code) => MEETING_TYPES[code]),
+          location ? "" : "online",
+        ].join(" "),
+      );
+      return matchesSearch(words, q, typeWords);
     })
     .sort(
       (a, b) =>
@@ -80,6 +90,7 @@ function MeetingRow({ row: { meeting, location, group: g } }: { row: MeetingList
           </Link>
           {meeting.types.includes("W") && <span className="badge">Women</span>}
           {meeting.types.includes("M") && <span className="badge">Men</span>}
+          {meeting.archivedAt && <span className="badge">Archived</span>}
         </div>
       </td>
       <td>
@@ -103,22 +114,8 @@ function MeetingRow({ row: { meeting, location, group: g } }: { row: MeetingList
 export default async function MeetingsPage({ searchParams }: PageProps<"/meetings">) {
   await requireUser();
   const params = await searchParams;
-  const get = (k: string) => (typeof params[k] === "string" ? (params[k] as string) : "");
-  const day = get("day");
-  const region = get("region");
-  const type = get("type");
-  const archived = get("archived") === "1";
-
-  const regions = listRegions();
-  const { all, rows } = findMeetings(params);
-
-  // Only offer types that at least one meeting uses (plus the current choice, if any).
-  const typesInUse = new Set(all.flatMap(({ meeting }) => meeting.types));
-  if (type) typesInUse.add(type);
-  const typeOptions = [...typesInUse]
-    .filter((code) => code in MEETING_TYPES)
-    .map((code) => [code, MEETING_TYPES[code]] as const)
-    .sort((a, b) => a[1].localeCompare(b[1]));
+  const q = typeof params.q === "string" ? params.q : "";
+  const { rows } = findMeetings(params);
 
   // Later pages show the meetings that matched when the page loaded, in the same order.
   const ids = rows.map((row) => row.meeting.id);
@@ -133,49 +130,16 @@ export default async function MeetingsPage({ searchParams }: PageProps<"/meeting
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1>
-          {archived ? "Archived meetings" : "Meetings"} <span className="font-normal text-stone-500">({rows.length})</span>
+          Meetings <span className="font-normal text-stone-500">({rows.length})</span>
         </h1>
         <Link href="/meetings/new" className="btn btn-primary">
           Add meeting
         </Link>
       </div>
 
-      {/* Keyed by the filters so the fields reset when the URL changes (e.g. clicking Meetings in the menu). */}
-      <AutoSubmitForm key={JSON.stringify(params)} action="/meetings" className="flex flex-wrap items-end gap-3">
-        <div className="min-w-48 flex-1">
-          <label className="label" htmlFor="q">Search</label>
-          <SearchInput defaultValue={get("q")} placeholder="Name, location, address, group…" />
-        </div>
-        <div>
-          <label className="label" htmlFor="day">Day</label>
-          <select id="day" name="day" defaultValue={day} className="input">
-            <option value="">Any day</option>
-            {DAYS.map((d, i) => (
-              <option key={d} value={i}>{d}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="label" htmlFor="region">Region</label>
-          <select id="region" name="region" defaultValue={region} className="input">
-            <option value="">Anywhere</option>
-            {regions.map((r) => (
-              <option key={r.id} value={r.id}>{r.label}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="label" htmlFor="type">Type</label>
-          <select id="type" name="type" defaultValue={type} className="input">
-            <option value="">Any type</option>
-            {typeOptions.map(([code, label]) => (
-              <option key={code} value={code}>{label}</option>
-            ))}
-          </select>
-        </div>
-        <label className="flex items-center gap-1.5 pb-2 text-sm">
-          <input type="checkbox" name="archived" value="1" defaultChecked={archived} /> Archived
-        </label>
+      {/* Keyed by the search so the field resets when the URL changes (e.g. clicking Meetings in the menu). */}
+      <AutoSubmitForm key={JSON.stringify(params)} action="/meetings" className="max-w-sm">
+        <SearchInput defaultValue={q} placeholder="Name, day, region, type, location, ID…" label="Search" />
       </AutoSubmitForm>
 
       <div className="card overflow-x-auto p-0">

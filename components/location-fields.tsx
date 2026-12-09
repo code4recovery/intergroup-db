@@ -26,12 +26,15 @@ export function LocationFields({
   regions,
   errors = {},
   onUseExisting,
+  requireName = false,
 }: {
   prefix?: string;
   defaults?: LocationDefaults;
   regions: RegionOption[];
   errors?: Record<string, string>;
   onUseExisting?: (id: number) => void;
+  /** The location page requires a name; the meeting form's new-location fields don't. */
+  requireName?: boolean;
 }) {
   const [address, setAddress] = useState(defaults.formattedAddress ?? "");
   const [lat, setLat] = useState(defaults.latitude?.toString() ?? "");
@@ -133,8 +136,8 @@ export function LocationFields({
         </Field>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Location name" name={`${prefix}name`} hint="e.g. Alano Club of San Jose">
-          <input id={`${prefix}name`} name={`${prefix}name`} className="input" defaultValue={defaults.name ?? ""} />
+        <Field label="Location name" name={`${prefix}name`} hint="e.g. Alano Club of San Jose" error={errors[`${prefix}name`]}>
+          <input id={`${prefix}name`} name={`${prefix}name`} className="input" defaultValue={defaults.name ?? ""} required={requireName} />
         </Field>
         <Field label="Region" name={`${prefix}regionId`} error={errors[`${prefix}regionId`]}>
           <select id={`${prefix}regionId`} name={`${prefix}regionId`} className="input" value={regionId} onChange={(e) => setRegionId(e.target.value)}>

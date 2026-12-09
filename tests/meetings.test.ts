@@ -72,12 +72,12 @@ describe("the meeting form", () => {
     expect(fieldErrors(onlineForm({ types: ["O", "D"] }))).toMatchObject({ types: "Choose at least one language." });
   });
 
-  it("limits types to five, and Open or Closed but not both", () => {
-    expect(fieldErrors(onlineForm({ types: ["O", "D", "EN", "X", "XB", "B"] }))).toMatchObject({ types: "Choose up to 5 types." });
+  it("limits types to six, and Open or Closed but not both", () => {
+    expect(fieldErrors(onlineForm({ types: ["O", "D", "EN", "X", "XB", "B", "BE"] }))).toMatchObject({ types: "Choose up to 6 types." });
     expect(fieldErrors(onlineForm({ types: ["O", "C", "EN"] }))).toMatchObject({ types: "Choose Open or Closed, not both." });
   });
 
-  it("lets an existing meeting with more than five types be saved without adding more", async () => {
+  it("lets an existing meeting with more than six types be saved without adding more", async () => {
     const seven = ["B", "BE", "D", "EN", "O", "X", "XB"];
     const id = db.insert(schema.meetings).values({ ...readMeetingForm(onlineForm({ name: "Older Meeting" }), userId).input, types: seven }).returning().get().id;
     expect(fieldErrors(onlineForm({ types: seven }), id)).toEqual({});
@@ -111,6 +111,22 @@ describe("saving meetings", () => {
     expect(buildFeed().map((m) => m.slug)).toContain("saved-meeting");
   });
 
+  it("publishes updated in local time", async () => {
+    const id = await saveMeeting(null, readMeetingForm(onlineForm({ name: "Updated Time Meeting" }), userId), userId);
+    db.update(schema.meetings).set({ updatedAt: "2021-12-17 08:00:00" }).where(eq(schema.meetings.id, id)).run();
+    expect(buildFeed().find((m) => m.slug === "updated-time-meeting")!.updated).toBe("2021-12-17 00:00:00");
+  });
+
+  it("publishes updated as the latest change to the meeting, its location or its group", async () => {
+    const id = await saveMeeting(null, readMeetingForm(onlineForm({ name: "Latest Change Meeting" }), userId), userId);
+    const groupId = db.insert(schema.groups).values({ name: "Latest Change Group", updatedAt: "2022-03-01 20:00:00" }).returning().get().id;
+    db.update(schema.meetings).set({ groupId, updatedAt: "2021-12-17 08:00:00" }).where(eq(schema.meetings.id, id)).run();
+    const updated = () => buildFeed().find((m) => m.slug === "latest-change-meeting")!.updated;
+    expect(updated()).toBe("2022-03-01 12:00:00");
+    db.update(schema.groups).set({ updatedAt: "2020-01-01 08:00:00" }).where(eq(schema.groups.id, groupId)).run();
+    expect(updated()).toBe("2021-12-17 00:00:00");
+  });
+
   it("links each meeting to the form, filled in, from APP_URL", async () => {
     await saveMeeting(null, readMeetingForm(onlineForm({ name: "Feedback Meeting" }), userId), userId);
     const entry = () => buildFeed().find((m) => m.slug === "feedback-meeting")!;
@@ -131,6 +147,12 @@ describe("saving meetings", () => {
     const second = await saveMeeting(null, readMeetingForm(onlineForm({ name: "Same Name" }), userId), userId);
     const slugs = [first, second].map((id) => db.select().from(schema.meetings).where(eq(schema.meetings.id, id)).get()!.slug);
     expect(slugs).toEqual(["same-name", "same-name-2"]);
+  });
+
+  it("keeps a meeting's slug when it's renamed, so links to it still work", async () => {
+    const id = await saveMeeting(null, readMeetingForm(onlineForm({ name: "First Name" }), userId), userId);
+    await saveMeeting(id, readMeetingForm(onlineForm({ name: "Second Name" }), userId, id), userId);
+    expect(db.select().from(schema.meetings).where(eq(schema.meetings.id, id)).get()!.slug).toBe("first-name");
   });
 
   it("records only what changed on an update", async () => {

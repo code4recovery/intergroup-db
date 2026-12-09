@@ -7,6 +7,7 @@ import { db, schema } from "@/lib/db";
 import { demoMeetingUrl, formatDateTime } from "@/lib/format";
 import { formOptions } from "@/lib/options";
 import { MeetingForm } from "@/components/meeting-form";
+import { Panel } from "@/components/panel";
 import { HistoryList } from "@/components/history-list";
 import { ArchiveButton } from "@/components/archive-button";
 import { archiveMeetingAction, saveMeetingAction } from "../actions";
@@ -61,32 +62,32 @@ export default async function MeetingPage({ params, searchParams }: PageProps<"/
             <span className="sr-only">(opens in a new window)</span>
           </a>
         )}
-        <div className="card space-y-2 text-sm">
-          {group && (
-            <p>
-              Group:{" "}
-              <Link className="link" href={`/groups/${group.id}`}>
-                {group.name}
-              </Link>
-            </p>
-          )}
-          {location && (
-            <p>
-              Location:{" "}
-              <Link className="link" href={`/locations/${location.id}`}>
-                {location.name ?? location.formattedAddress}
-              </Link>
-            </p>
-          )}
-          <p className="text-stone-500">Last updated {formatDateTime(meeting.updatedAt)}</p>
-          <form action={archiveMeetingAction.bind(null, id, !meeting.archivedAt)}>
-            {meeting.archivedAt ? <button className="btn">Restore meeting</button> : <ArchiveButton />}
-          </form>
-        </div>
-        <div className="card">
-          <h2 className="mb-2 text-base">History</h2>
+        <Panel title="Meta" className="text-sm" footer={`Last updated ${formatDateTime(meeting.updatedAt)}`}>
+          <div className="space-y-2">
+            {group && (
+              <p>
+                Group:{" "}
+                <Link className="link" href={`/groups/${group.id}`}>
+                  {group.name}
+                </Link>
+              </p>
+            )}
+            {location && (
+              <p>
+                Location:{" "}
+                <Link className="link" href={`/locations/${location.id}`}>
+                  {location.name ?? location.formattedAddress}
+                </Link>
+              </p>
+            )}
+            <form action={archiveMeetingAction.bind(null, id, !meeting.archivedAt)}>
+              {meeting.archivedAt ? <button className="btn">Restore meeting</button> : <ArchiveButton />}
+            </form>
+          </div>
+        </Panel>
+        <Panel title="History">
           <HistoryList entityType="meeting" entityId={id} />
-        </div>
+        </Panel>
       </aside>
     </div>
   );

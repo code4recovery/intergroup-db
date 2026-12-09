@@ -57,3 +57,21 @@ describe("settlePin", () => {
     expect(v.geocodedLatitude).toBe(v.latitude);
   });
 });
+
+describe("saving a location", () => {
+  it("requires a name", async () => {
+    const { db, schema } = await import("@/lib/db");
+    const { saveLocation, ValidationError } = await import("@/lib/data");
+    const regionId = db.insert(schema.regions).values({ name: "Name Test Region" }).returning().get().id;
+    const userId = db.insert(schema.users).values({ email: "location-name@example.org", role: "admin" }).returning().get().id;
+    const form = (name: string) => {
+      const data = new FormData();
+      for (const [key, value] of Object.entries({ name, formattedAddress: "1 Name Test St, San Jose, CA 95112, USA", regionId: String(regionId), latitude: "37.3", longitude: "-121.9" })) data.set(key, value);
+      return data;
+    };
+    const error = await saveLocation(null, form("  "), userId).catch((e) => e);
+    expect(error).toBeInstanceOf(ValidationError);
+    expect(error.fields).toEqual({ name: "Location name is required." });
+    await expect(saveLocation(null, form("Name Test Hall"), userId)).resolves.toBeTypeOf("number");
+  });
+});

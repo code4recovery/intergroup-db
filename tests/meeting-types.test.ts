@@ -71,15 +71,16 @@ describe("type rules", () => {
     expect(typesProblem(["O", "W", "EN"])).toBeUndefined();
   });
 
-  it("allow up to five types", () => {
-    expect(typesProblem(["O", "D", "EN", "X", "XB"])).toBeUndefined();
-    expect(typesProblem(["O", "D", "EN", "X", "XB", "B"])).toBe("Choose up to 5 types.");
+  it("allow up to six types", () => {
+    expect(typesProblem(["O", "D", "EN", "X", "XB", "B"])).toBeUndefined();
+    expect(typesProblem(["O", "D", "EN", "X", "XB", "B", "BE"])).toBe("Choose up to 6 types.");
   });
 
   it("let meetings that already have more keep them, but not add any", () => {
     const seven = ["O", "D", "EN", "X", "XB", "B", "BE"];
     expect(typesProblem(seven, seven)).toBeUndefined();
     expect(typesProblem(seven.slice(0, 6), seven)).toBeUndefined();
+    expect(typesProblem(seven.slice(0, 6))).toBeUndefined();
     expect(typesProblem([...seven, "ST"], seven)).toMatch(/already has 7 types/);
   });
 });

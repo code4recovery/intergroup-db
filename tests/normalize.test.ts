@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { clean, cleanEmail, cleanServiceNumber, cleanNotes, cleanUrl, cleanVenmo, groupKey, isApproximateAddress, parseDay, parseTime, slugify } from "@/lib/normalize";
-import { dayName, formatTime } from "@/lib/format";
+import { checkCashtag, checkPaypal, checkVenmo, checkWebsite, clean, cleanEmail, cleanNotes, cleanServiceNumber, cleanUrl, cleanVenmo, durationMinutes, endTimeFrom, groupKey, isApproximateAddress, parseDay, parseTime, readEndTime, slugify } from "@/lib/normalize";
+import { dayName, formatDateTime, formatTime, localToUtc, utcToLocal } from "@/lib/format";
 
 describe("clean", () => {
   it("trims and collapses whitespace", () => {
@@ -125,5 +125,74 @@ describe("cleanServiceNumber", () => {
     expect(cleanServiceNumber("12a")).toBeUndefined();
     expect(cleanServiceNumber("123-456")).toBeUndefined();
     expect(cleanServiceNumber("1234567890")).toBeUndefined();
+  });
+});
+
+describe("time zones", () => {
+  it("shows stored UTC times in California time", () => {
+    expect(utcToLocal("2021-12-17 08:00:00")).toBe("2021-12-17 00:00:00");
+    expect(utcToLocal("2021-07-01 03:30:00")).toBe("2021-06-30 20:30:00");
+    expect(formatDateTime("2021-12-17 08:00:00")).toBe("Dec 17, 2021, 12:00 AM");
+  });
+  it("stores California times in UTC, across daylight saving time", () => {
+    expect(localToUtc("2021-12-17 00:00:00")).toBe("2021-12-17 08:00:00");
+    expect(localToUtc("2021-07-01 00:00:00")).toBe("2021-07-01 07:00:00");
+    // Midnight on the changeover days is still the old offset.
+    expect(localToUtc("2021-03-14 00:00:00")).toBe("2021-03-14 08:00:00");
+    expect(localToUtc("2021-11-07 00:00:00")).toBe("2021-11-07 07:00:00");
+    expect(utcToLocal(localToUtc("2024-02-29 13:45:00"))).toBe("2024-02-29 13:45:00");
+  });
+});
+
+describe("meeting length", () => {
+  it("turns a start and end time into minutes, past midnight too", () => {
+    expect(durationMinutes("19:00", "20:30")).toBe(90);
+    expect(durationMinutes("23:30", "00:30")).toBe(60);
+    expect(durationMinutes("19:00", null)).toBeNull();
+  });
+  it("turns a start time and minutes into an end time", () => {
+    expect(endTimeFrom("19:00", 60)).toBe("20:00");
+    expect(endTimeFrom("23:30", 90)).toBe("01:00");
+  });
+  it("reads the duration field", () => {
+    const form = (duration: string) => {
+      const data = new FormData();
+      data.set("duration", duration);
+      return data;
+    };
+    expect(readEndTime(form("75"), "18:30")).toEqual({ endTime: "19:45" });
+    expect(readEndTime(form(""), "18:30")).toEqual({ endTime: null });
+    expect(readEndTime(form("1.5"), "18:30").error).toBeDefined();
+    expect(readEndTime(form("0"), "18:30").error).toBeDefined();
+    expect(readEndTime(form("60"), null)).toEqual({ endTime: null });
+  });
+});
+
+describe("website and 7th Tradition fields", () => {
+  it("accepts web addresses and adds https:// to bare ones", () => {
+    expect(checkWebsite("https://saturdaynitelive.org")).toBe("https://saturdaynitelive.org");
+    expect(checkWebsite("sites.google.com/view/sj-secondtradition")).toBe("https://sites.google.com/view/sj-secondtradition");
+    expect(checkWebsite("")).toBeNull();
+    for (const bad of ["fdjkl kjlsadf", "not-a-site", "ftp://example.org", "javascript:alert(1)", "http://localhost"]) {
+      expect(checkWebsite(bad)).toBeUndefined();
+    }
+  });
+  it("accepts Venmo usernames, with or without @, or a profile link", () => {
+    expect(checkVenmo("WeCareGroup-Milpitas")).toBe("@WeCareGroup-Milpitas");
+    expect(checkVenmo("@GEMD_AA")).toBe("@GEMD_AA");
+    expect(checkVenmo("https://venmo.com/u/ODAAT6am")).toBe("@ODAAT6am");
+    for (const bad of ["@$aamonarch", "@fads afds", "abc", "a".repeat(31)]) expect(checkVenmo(bad)).toBeUndefined();
+  });
+  it("accepts Cash App cashtags", () => {
+    expect(checkCashtag("$GroupName")).toBe("$GroupName");
+    expect(checkCashtag("GroupName")).toBe("$GroupName");
+    expect(checkCashtag("https://cash.app/$GroupName")).toBe("$GroupName");
+    for (const bad of ["$12345", "$has space", "$" + "a".repeat(21)]) expect(checkCashtag(bad)).toBeUndefined();
+  });
+  it("accepts PayPal usernames of letters and hyphens", () => {
+    expect(checkPaypal("MensBasicAA")).toBe("MensBasicAA");
+    expect(checkPaypal("third-tradition")).toBe("third-tradition");
+    expect(checkPaypal("paypal.me/carolbuchser")).toBe("carolbuchser");
+    for (const bad of ["aaquietstorm@gmail.com", "group1", "-group", "two  words"]) expect(checkPaypal(bad)).toBeUndefined();
   });
 });

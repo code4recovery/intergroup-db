@@ -63,7 +63,7 @@ export function exclusivePartner(code: string): string | undefined {
   }
 }
 
-export const MAX_TYPES = 5;
+export const MAX_TYPES = 6;
 
 /**
  * How many types a meeting may have. Meetings saved before the limit may already have more: they

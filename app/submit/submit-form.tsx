@@ -6,7 +6,9 @@ import type { RequestData } from "@/lib/db/schema";
 import { DAYS } from "@/lib/format";
 import { TypeCheckboxes } from "@/components/type-checkboxes";
 import { DEFAULT_LANGUAGE } from "@/lib/meeting-types";
+import { DEFAULT_DURATION, durationMinutes } from "@/lib/normalize";
 import { Field } from "@/components/field";
+import { AttendanceCheckboxes } from "@/components/attendance-checkboxes";
 import { lookupMeeting, submitRequest } from "./actions";
 
 const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
@@ -141,8 +143,18 @@ export function SubmitForm({
               <Field label="Start time" name="time" error={errors.time}>
                 <input id="time" name="time" type="time" className="input" defaultValue={data.time ?? ""} />
               </Field>
-              <Field label="End time" name="endTime">
-                <input id="endTime" name="endTime" type="time" className="input" defaultValue={data.endTime ?? ""} />
+              <Field label="Duration (minutes)" name="duration" error={errors.duration}>
+                <input
+                  id="duration"
+                  name="duration"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={1440}
+                  step={1}
+                  className="input"
+                  defaultValue={durationMinutes(data.time, data.endTime) ?? DEFAULT_DURATION}
+                />
               </Field>
             </div>
             <div className="space-y-3">
@@ -156,20 +168,7 @@ export function SubmitForm({
 
           <section className="card space-y-4">
             <h2>Where</h2>
-            <div className="flex flex-wrap gap-4">
-              {(
-                [
-                  ["in_person", "In person"],
-                  ["hybrid", "Hybrid"],
-                  ["online", "Online only"],
-                ] as const
-              ).map(([value, label]) => (
-                <label key={value} className="flex items-center gap-2 text-sm">
-                  <input type="radio" name="attendance" value={value} checked={attendance === value} onChange={() => setAttendance(value)} />
-                  {label}
-                </label>
-              ))}
-            </div>
+            <AttendanceCheckboxes value={attendance} onChange={setAttendance} />
             {attendance !== "online" ? (
               <div className="grid gap-4 md:grid-cols-2">
                 <Field label="Location name" name="locationName" hint="e.g. the church or club name">
@@ -205,17 +204,17 @@ export function SubmitForm({
           <section className="card space-y-4">
             <h2>Group contact &amp; 7th Tradition (optional, public)</h2>
             <div className="grid gap-4 md:grid-cols-2">
-              <Field label="Website" name="website">
-                <input id="website" name="website" className="input" defaultValue={data.website ?? ""} />
+              <Field label="Website" name="website" error={errors.website}>
+                <input id="website" name="website" className="input" placeholder="https://" defaultValue={data.website ?? ""} />
               </Field>
               <Field label="Group email" name="email">
                 <input id="email" name="email" type="email" className="input" defaultValue={data.email ?? ""} />
               </Field>
-              <Field label="Venmo" name="venmo">
-                <input id="venmo" name="venmo" className="input" defaultValue={data.venmo ?? ""} />
+              <Field label="Venmo" name="venmo" error={errors.venmo}>
+                <input id="venmo" name="venmo" className="input" placeholder="@handle" defaultValue={data.venmo ?? ""} />
               </Field>
-              <Field label="PayPal" name="paypal">
-                <input id="paypal" name="paypal" className="input" defaultValue={data.paypal ?? ""} />
+              <Field label="PayPal" name="paypal" error={errors.paypal} hint="The name in your paypal.me link">
+                <input id="paypal" name="paypal" className="input" placeholder="Group-Name" defaultValue={data.paypal ?? ""} />
               </Field>
             </div>
           </section>

@@ -7,6 +7,7 @@ import { db, schema } from "@/lib/db";
 import { dayName, formatTime } from "@/lib/format";
 import { listRegions } from "@/lib/regions";
 import { LocationForm } from "@/components/location-form";
+import { Panel } from "@/components/panel";
 import { HistoryList } from "@/components/history-list";
 import { saveLocationAction } from "../actions";
 
@@ -55,9 +56,10 @@ export default async function LocationPage({ params }: PageProps<"/locations/[id
           </table>
         </section>
       </div>
-      <aside className="card h-fit">
-        <h2 className="mb-2 text-base">History</h2>
-        <HistoryList entityType="location" entityId={id} />
+      <aside className="h-fit">
+        <Panel title="History">
+          <HistoryList entityType="location" entityId={id} />
+        </Panel>
       </aside>
     </div>
   );

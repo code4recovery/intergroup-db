@@ -47,7 +47,7 @@ export const REQUEST_FIELDS: { key: keyof RequestData; label: string; format?: (
   { key: "endTime", label: "End", format: (v) => formatTime(v as string) },
   { key: "types", label: "Types", format: (v) => ((v as string[]) ?? []).map(typeLabel).join(", ") },
   { key: "groupName", label: "Group" },
-  { key: "attendance", label: "Attendance", format: (v) => ({ in_person: "In person", hybrid: "Hybrid", online: "Online only" })[v as string] ?? "" },
+  { key: "attendance", label: "Attendance", format: (v) => ({ in_person: "In person", hybrid: "In person and online", online: "Online" })[v as string] ?? "" },
   { key: "locationName", label: "Location" },
   { key: "address", label: "Address" },
   { key: "city", label: "City (online)" },
