@@ -65,7 +65,8 @@ export function InfiniteRows({
                 Couldn’t load more. Try again
               </button>
             ) : (
-              "Loading…"
+              // Hidden at first: the next page usually arrives before anyone could read this.
+              <span className="appear-later">Loading…</span>
             )}
           </td>
         </tr>

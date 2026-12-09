@@ -28,7 +28,7 @@ primary_region = "sjc"
 
   [[http_service.checks]]
     method = "GET"
-    path = "/login"
+    path = "/"
     interval = "30s"
     timeout = "5s"
     grace_period = "20s"
