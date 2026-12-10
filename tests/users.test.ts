@@ -30,7 +30,7 @@ describe("deleting a user", () => {
   it("removes someone with no history for good, keeping their sign-up in the log", async () => {
     const { deleteUser } = await import("@/lib/users");
     const user = db.insert(schema.users).values({ email: "never-did-anything@example.org" }).returning().get();
-    // Registering logs a change under the new user's own id.
+    // Signing yourself up (no longer possible) logged a change under the new user's own id.
     db.insert(schema.changes).values({ userId: user.id, entityType: "user", entityId: user.id, action: "create" }).run();
     expect(deleteUser(user.id, admin())).toBe("hard");
     expect(db.select().from(schema.users).where(eq(schema.users.id, user.id)).get()).toBeUndefined();

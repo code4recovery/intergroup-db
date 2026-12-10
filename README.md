@@ -45,9 +45,6 @@ GitHub Actions runs all four checks on every pull request and push to `main`
 ## Pages
 
 - `/`: sign in by email link; signed-in users go to `/meetings`
-- `/register`: only with `ALLOW_REGISTRATION=true`. Anyone can create an editor account with their name and
-  email (an address that already has an account just gets a sign-in link). Uses the Turnstile check when
-  configured. Off by default: admins add people on `/users` instead
 - `/meetings`: search and filter by day, region or type; add, edit, archive and restore
 - `/groups`: each group's meetings, private intergroup contacts and Area record
 - `/locations`: saved locations (unique by formatted address) with map pins (OpenStreetMap). Staff can

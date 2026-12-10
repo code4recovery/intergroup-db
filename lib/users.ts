@@ -6,7 +6,8 @@ import { nowSql } from "./format";
 
 /**
  * Whether someone has done anything the history keeps: a change to anything but their own user
- * record (registering logs one under their own id), or a reviewed request.
+ * record (people who signed themselves up, when that was possible, logged one under their own id),
+ * or a reviewed request.
  */
 export function hasHistory(id: number) {
   const change = db

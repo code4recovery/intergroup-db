@@ -1,9 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 // Optimistic check only: pages and actions verify the session themselves.
-// The home page (sign-in) and /register are public, and check the session themselves.
+// The home page (sign-in) is public, and checks the session itself.
 export function proxy(request: NextRequest) {
-  if (request.nextUrl.pathname === "/" || request.nextUrl.pathname === "/register") return;
+  if (request.nextUrl.pathname === "/") return;
   if (!request.cookies.has("session")) {
     return NextResponse.redirect(new URL("/", request.url));
   }
