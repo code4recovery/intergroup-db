@@ -12,7 +12,7 @@
   --color-primary: oklch(80% 0.15 84); /* gold: primary buttons, focus rings */
   --color-primary-hover: oklch(75% 0.15 80);
   --color-on-primary: oklch(21.6% 0.006 56.043); /* text on primary buttons */
-  --color-primary-text: oklch(50% 0.11 70); /* links: deeper gold for contrast on white */
+  --color-primary-text: oklch(55% 0.11 70); /* links: the lightest gold that keeps 4.5:1 contrast on white and stone-50/100 */
   --color-primary-soft: oklch(90% 0.08 88); /* soft gold fill for badges, with on-primary-soft text */
   --color-on-primary-soft: oklch(38% 0.09 70);
   /* Solid red for "Are you sure?" buttons, with white text. Not mirrored in dark mode. */
