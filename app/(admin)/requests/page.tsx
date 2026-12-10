@@ -75,7 +75,7 @@ export default async function RequestsPage({ searchParams }: PageProps<"/request
           <span className="sr-only">(opens in a new window)</span>
         </a>
       </div>
-      {params.done && <p className="rounded-md bg-green-50 p-2 text-sm text-green-900">Request #{params.done} is done.</p>}
+      {params.done && <p className="alert alert-success">Request #{params.done} is done.</p>}
       <nav className="segmented" aria-label="Request status">
         {STATUSES.map((s) => (
           <Link

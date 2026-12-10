@@ -13,11 +13,23 @@ export const instant = false;
 
 export const metadata: Metadata = { title: "Request" };
 
+// What approving as submitted can find missing for a new location, as ?missing= keys.
+const MISSING: Record<string, string> = {
+  address: "an address the map can find",
+  locationName: "a location name",
+  regionId: "a region",
+};
+
 const KIND = { new: "New meeting", change: "Change to a meeting", close: "Meeting has closed" };
 
-export default async function RequestPage({ params }: PageProps<"/requests/[id]">) {
+export default async function RequestPage({ params, searchParams }: PageProps<"/requests/[id]">) {
   await requireUser();
   const id = Number((await params).id);
+  const { missing } = await searchParams;
+  const missingParts = String(missing ?? "")
+    .split(",")
+    .map((key) => MISSING[key])
+    .filter(Boolean);
   const request = db.select().from(schema.requests).where(eq(schema.requests.id, id)).get();
   if (!request) notFound();
   const reviewer = request.reviewedBy ? db.select().from(schema.users).where(eq(schema.users.id, request.reviewedBy)).get() : null;
@@ -98,6 +110,12 @@ export default async function RequestPage({ params }: PageProps<"/requests/[id]"
         </div>
       )}
 
+      {request.status === "pending" && missingParts.length > 0 && (
+        <p className="alert alert-error">
+          This request adds a new location, which needs {listParts(missingParts)}. Use Edit, then approve to add{" "}
+          {missingParts.length > 1 ? "them" : "it"}.
+        </p>
+      )}
       {request.status === "pending" && (
         <div className="card flex flex-wrap items-start gap-3">
           <form action={approveAction.bind(null, id)}>
@@ -117,3 +135,5 @@ export default async function RequestPage({ params }: PageProps<"/requests/[id]"
     </div>
   );
 }
+
+const listParts = (parts: string[]) => (parts.length < 3 ? parts.join(" and ") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`);

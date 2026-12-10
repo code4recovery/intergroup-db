@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { DatabaseIcon } from "@/components/database-icon";
 
-/** The card used by the sign-in and registration pages: icon, app name, then the page's form. */
-export function SignInCard({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
+/** The sign-in card: icon, app name, then the form. */
+export function SignInCard({ children }: { children: ReactNode }) {
   return (
     <main className="mx-auto mt-24 w-full max-w-sm space-y-4 px-4">
       <div className="card space-y-4">
@@ -15,7 +15,6 @@ export function SignInCard({ children, footer }: { children: ReactNode; footer?:
         </div>
         {children}
       </div>
-      {footer && <p className="text-center text-sm text-stone-600">{footer}</p>}
     </main>
   );
 }

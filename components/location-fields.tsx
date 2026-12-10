@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { geocodeAction, type GeocodeResponse } from "@/app/(admin)/locations/actions";
 import { Field } from "./field";
@@ -26,15 +26,12 @@ export function LocationFields({
   regions,
   errors = {},
   onUseExisting,
-  requireName = false,
 }: {
   prefix?: string;
   defaults?: LocationDefaults;
   regions: RegionOption[];
   errors?: Record<string, string>;
   onUseExisting?: (id: number) => void;
-  /** The location page requires a name; the meeting form's new-location fields don't. */
-  requireName?: boolean;
 }) {
   const [address, setAddress] = useState(defaults.formattedAddress ?? "");
   const [lat, setLat] = useState(defaults.latitude?.toString() ?? "");
@@ -48,13 +45,17 @@ export function LocationFields({
   const [regionId, setRegionId] = useState(defaults.regionId?.toString() ?? "");
   const [lookup, setLookup] = useState<GeocodeResponse | null>(null);
   const [pending, startTransition] = useTransition();
+  // The last address looked up, so leaving the field doesn't look the same address up again.
+  const [lookedUp, setLookedUp] = useState(defaults.formattedAddress ?? "");
 
   const find = () =>
     startTransition(async () => {
+      setLookedUp(address);
       const response = await geocodeAction(address);
       setLookup(response);
       if (response.result) {
         setAddress(response.result.formattedAddress);
+        setLookedUp(response.result.formattedAddress);
         setLat(String(response.result.latitude));
         setLng(String(response.result.longitude));
         setGeocoded({ latitude: response.result.latitude, longitude: response.result.longitude });
@@ -65,6 +66,13 @@ export function LocationFields({
         }
       }
     });
+
+  // An address with no point yet, as from a public request: look it up when the form opens.
+  useEffect(() => {
+    if (defaults.formattedAddress && defaults.latitude == null) find();
+    // Once, on mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const hasPin = lat !== "" && lng !== "" && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng));
   const pin = hasPin ? { latitude: Number(lat), longitude: Number(lng) } : null;
@@ -84,6 +92,9 @@ export function LocationFields({
               setAddress(e.target.value);
               setLookup(null);
             }}
+            onBlur={() => {
+              if (address.trim() && address !== lookedUp) find();
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
@@ -91,15 +102,16 @@ export function LocationFields({
               }
             }}
             placeholder="1122 Fair Ave, San Jose, CA 95122, USA"
+            required
           />
           <button type="button" className="btn whitespace-nowrap" onClick={find} disabled={pending}>
             {pending ? "Looking up…" : "Find on map"}
           </button>
         </div>
       </Field>
-      {lookup?.error && <p className="error">{lookup.error}</p>}
+      {lookup?.error && lookup.error !== errors[`${prefix}formattedAddress`] && <p className="error">{lookup.error}</p>}
       {lookup?.existing && (
-        <p className="rounded-md bg-amber-50 p-2 text-sm text-amber-900">
+        <p className="alert alert-warning">
           This address is already saved as <strong>{lookup.existing.label}</strong>.{" "}
           {onUseExisting ? (
             <button type="button" className="link cursor-pointer" onClick={() => onUseExisting(lookup.existing!.id)}>
@@ -129,18 +141,18 @@ export function LocationFields({
       <input type="hidden" name={`${prefix}geocodedLongitude`} value={geocoded?.longitude ?? ""} />
       <div className="grid grid-cols-2 gap-3">
         <Field label="Latitude" name={`${prefix}latitude`} error={errors[`${prefix}latitude`] ?? (tooFar ? PIN_TOO_FAR : undefined)}>
-          <input id={`${prefix}latitude`} name={`${prefix}latitude`} className="input" value={lat} onChange={(e) => setLat(e.target.value)} />
+          <input id={`${prefix}latitude`} name={`${prefix}latitude`} className="input" value={lat} onChange={(e) => setLat(e.target.value)} required />
         </Field>
         <Field label="Longitude" name={`${prefix}longitude`}>
-          <input id={`${prefix}longitude`} name={`${prefix}longitude`} className="input" value={lng} onChange={(e) => setLng(e.target.value)} />
+          <input id={`${prefix}longitude`} name={`${prefix}longitude`} className="input" value={lng} onChange={(e) => setLng(e.target.value)} required />
         </Field>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Location name" name={`${prefix}name`} hint="e.g. Alano Club of San Jose" error={errors[`${prefix}name`]}>
-          <input id={`${prefix}name`} name={`${prefix}name`} className="input" defaultValue={defaults.name ?? ""} required={requireName} />
+          <input id={`${prefix}name`} name={`${prefix}name`} className="input" defaultValue={defaults.name ?? ""} required />
         </Field>
         <Field label="Region" name={`${prefix}regionId`} error={errors[`${prefix}regionId`]}>
-          <select id={`${prefix}regionId`} name={`${prefix}regionId`} className="input" value={regionId} onChange={(e) => setRegionId(e.target.value)}>
+          <select id={`${prefix}regionId`} name={`${prefix}regionId`} className="input" value={regionId} onChange={(e) => setRegionId(e.target.value)} required>
             <option value="">—</option>
             {regions.map((r) => (
               <option key={r.id} value={r.id}>

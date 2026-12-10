@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { getUser, registrationEnabled } from "@/lib/auth";
+import { getUser } from "@/lib/auth";
 import { ExpiredNotice } from "./expired-notice";
 import { LoginForm } from "./login-form";
 import { SignInCard } from "./sign-in-card";
@@ -16,18 +15,7 @@ export const instant = false;
 export default async function SignInPage() {
   if (await getUser()) redirect("/meetings");
   return (
-    <SignInCard
-      footer={
-        registrationEnabled() && (
-          <>
-            New here?{" "}
-            <Link className="link" href="/register">
-              Create an account
-            </Link>
-          </>
-        )
-      }
-    >
+    <SignInCard>
       <Suspense>
         <ExpiredNotice />
       </Suspense>

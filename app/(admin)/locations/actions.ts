@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { findLocationByAddress, saveLocation, ValidationError } from "@/lib/data";
-import { geocode, geocodingEnabled } from "@/lib/geocode";
+import { ADDRESS_NOT_FOUND, geocode, geocodingEnabled } from "@/lib/geocode";
 import type { FormState } from "@/components/form-state";
 
 export type GeocodeResponse = {
@@ -19,7 +19,7 @@ export async function geocodeAction(address: string): Promise<GeocodeResponse> {
   if (known) return { existing: { id: known.id, label: known.name ?? known.formattedAddress } };
   if (!geocodingEnabled()) return { error: "Address lookup is turned off (GEOCODER_URL=off). Enter the address and coordinates by hand." };
   const result = await geocode(address);
-  if (!result) return { error: "Couldn't find that address. Check it and try again." };
+  if (!result) return { error: ADDRESS_NOT_FOUND };
   const existing = findLocationByAddress(result.formattedAddress);
   if (existing) return { result, existing: { id: existing.id, label: existing.name ?? existing.formattedAddress } };
   return { result };

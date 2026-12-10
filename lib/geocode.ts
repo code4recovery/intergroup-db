@@ -54,4 +54,6 @@ export async function geocode(address: string): Promise<GeocodeResult | null> {
   };
 }
 
+export const ADDRESS_NOT_FOUND = "Couldn't find that address. Check it and try again.";
+
 export const geocodingEnabled = () => serviceUrl() != null;

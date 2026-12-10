@@ -8,7 +8,6 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), "intergroup-db-test-"));
 process.env.DATABASE_PATH = path.join(dir, "test.db");
 process.env.LOCAL_FEED_PATH = path.join(dir, "meetings.json");
 process.env.GEOCODER_URL = "off";
-delete process.env.ALLOW_REGISTRATION;
 for (const key of [
   "BUCKET_NAME",
   "AWS_ACCESS_KEY_ID",

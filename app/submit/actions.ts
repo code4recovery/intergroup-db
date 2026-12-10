@@ -9,6 +9,7 @@ import { LANGUAGE_REQUIRED, MEETING_TYPES, hasLanguage, typesProblem } from "@/l
 import { clean, cleanEmail, cleanNotes, cleanUrl, parseTime, readContributionFields, readEndTime } from "@/lib/normalize";
 import { meetingAsRequestData, REQUEST_FIELDS, sameValue } from "@/lib/requests";
 import { verifyTurnstile } from "@/lib/turnstile";
+import { ADDRESS_NOT_FOUND, geocode, geocodingEnabled } from "@/lib/geocode";
 
 export type SubmitState = { error?: string; fields?: Record<string, string>; done?: boolean } | undefined;
 
@@ -20,6 +21,14 @@ export async function lookupMeeting(slug: string) {
     .where(and(eq(schema.meetings.slug, slug), isNull(schema.meetings.archivedAt)))
     .get();
   return meeting ? meetingAsRequestData(meeting.id) : null;
+}
+
+/** Checks an address from the public form against the geocoder, returning its formatted version. */
+export async function lookupAddress(address: string): Promise<{ formattedAddress?: string; error?: string }> {
+  const search = address.trim().slice(0, 300);
+  if (!search || !geocodingEnabled()) return {};
+  const geo = await geocode(search);
+  return geo ? { formattedAddress: geo.formattedAddress } : { error: ADDRESS_NOT_FOUND };
 }
 
 export async function submitRequest(_prev: SubmitState, form: FormData): Promise<SubmitState> {
@@ -80,7 +89,15 @@ export async function submitRequest(_prev: SubmitState, form: FormData): Promise
     const typesError = hasLanguage(data.types ?? []) ? typesProblem(data.types ?? [], currentTypes) : LANGUAGE_REQUIRED;
     if (typesError) errors.types = typesError;
     if (data.day != null && !data.time) errors.time = "Start time is required.";
+    if (attendance !== "online" && !data.locationName) errors.locationName = "Location name is required for in-person meetings.";
     if (attendance !== "online" && !data.address) errors.address = "Address is required for in-person meetings.";
+    // Only addresses the geocoder can place, written the way it writes them, so approving makes a mappable location.
+    const unchangedAddress = kind === "change" && meetingId && sameValue(data.address, meetingAsRequestData(meetingId).address);
+    if (data.address && !unchangedAddress && geocodingEnabled()) {
+      const geo = await geocode(data.address);
+      if (geo) data.address = geo.formattedAddress;
+      else errors.address = ADDRESS_NOT_FOUND;
+    }
     if (attendance === "online" && !data.city) errors.city = "Which city is the meeting based in?";
     if (attendance !== "in_person" && !data.conferenceUrl && !data.conferencePhone) errors.conferenceUrl = "Add the meeting link or dial-in number.";
 

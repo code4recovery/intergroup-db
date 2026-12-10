@@ -7,7 +7,6 @@ import { and, eq, gt, isNull, lt, or } from "drizzle-orm";
 import { db, schema } from "./db";
 import { emailLinkUrl, sendEmail } from "./email";
 import { nowSql } from "./format";
-import { logChange } from "./history";
 
 export const SESSION_COOKIE = "session";
 const SESSION_DAYS = 30;
@@ -20,24 +19,6 @@ const hash = (value: string) => createHash("sha256").update(value).digest("hex")
 const sqlTime = (ms: number) => new Date(ms).toISOString().replace("T", " ").slice(0, 19);
 
 export type User = typeof schema.users.$inferSelect;
-
-/** Whether anyone can create an account at /register. Off unless ALLOW_REGISTRATION=true. */
-export const registrationEnabled = () => process.env.ALLOW_REGISTRATION === "true";
-
-/**
- * Creates an editor account and emails a sign-in link. An address that already has an account
- * just gets the link (its name is left alone), so the reply never reveals who has an account.
- */
-export async function registerUser(email: string, name: string) {
-  if (!registrationEnabled()) throw new Error("Registration is turned off.");
-  const normalized = email.trim().toLowerCase();
-  const existing = db.select().from(schema.users).where(eq(schema.users.email, normalized)).get();
-  if (!existing) {
-    const user = db.insert(schema.users).values({ email: normalized, name, role: "editor" }).returning().get();
-    logChange({ userId: user.id, entityType: "user", entityId: user.id, action: "create", diff: { email: [null, normalized], name: [null, name], role: [null, "editor"] } });
-  }
-  await sendLoginLink(normalized);
-}
 
 /** Emails a sign-in link. Does nothing (silently) for unknown addresses. */
 export async function sendLoginLink(email: string) {

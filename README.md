@@ -16,7 +16,9 @@ npm run dev
 Open http://localhost:3000 and sign in with your email. Without `RESEND_API_KEY`, the sign-in link is printed in the terminal running `npm run dev`.
 
 Address lookup (locations, and the city of online meetings) uses Code for Recovery's geocoding service,
-[geo.code4recovery.org](https://github.com/code4recovery/geo), which needs no key. `GEOCODER_URL=off` turns it off.
+[geo.code4recovery.org](https://github.com/code4recovery/geo), which needs no key. A new or changed address
+is looked up when the field loses focus and again on the server, and can't be saved unless the service finds
+it. `GEOCODER_URL=off` turns lookups off; latitude and longitude are then entered by hand.
 
 Every outside service is optional locally (see `.env.example`):
 
@@ -37,24 +39,23 @@ npm run build
 ```
 
 Tests (`tests/`, Vitest) cover the import's clean-up rules, meeting types and languages, list paging,
-and, against a throwaway database, the meeting form's validation, saving and history, approving a
-public request, and the feed. They never touch `data/` or any outside service (`tests/setup.ts`).
+and, against a throwaway database, the meeting form's validation, saving and history, geocoding and
+required location fields (with a stand-in geocoder), approving a public request, deleting users, and the
+feed. They never touch `data/` or any outside service (`tests/setup.ts`).
 GitHub Actions runs all four checks on every pull request and push to `main`
 (`.github/workflows/ci.yml`).
 
 ## Pages
 
 - `/`: sign in by email link; signed-in users go to `/meetings`
-- `/register`: only with `ALLOW_REGISTRATION=true`. Anyone can create an editor account with their name and
-  email (an address that already has an account just gets a sign-in link). Uses the Turnstile check when
-  configured. Off by default: admins add people on `/users` instead
 - `/meetings`: search and filter by day, region or type; add, edit, archive and restore
 - `/groups`: each group's meetings, private intergroup contacts and Area record
 - `/locations`: saved locations (unique by formatted address) with map pins (OpenStreetMap). Staff can
   drag a pin up to 100 m from where the address puts it, e.g. to the right entrance
 - `/requests`: review queue for public submissions: approve, edit then approve, or decline
 - `/history`: who changed what, and when
-- `/users`: admins add and remove editors
+- `/users`: admins add people and set each one's role (admin or editor). Deleting someone with no history
+  removes them for good; anyone else is soft deleted (struck through, and can be restored)
 - `/submit`: the public New / Updated Meeting Form. `/submit?slug=<slug>` fills in a meeting (`?meeting=`
   also works); each meeting's `feedback_url` in the feed links there, using `APP_URL`
 - `/meetings.json`: live preview of the feed

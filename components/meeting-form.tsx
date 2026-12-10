@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { keepValues } from "@/components/keep-values";
 import { DAYS } from "@/lib/format";
 import { Field } from "./field";
 import type { FormState } from "./form-state";
@@ -65,8 +66,8 @@ export function MeetingForm({
   );
 
   return (
-    <form action={formAction} className="space-y-6">
-      {state?.error && <p className="rounded-md bg-red-50 p-3 text-sm text-red-800">{state.error}</p>}
+    <form action={formAction} onSubmit={keepValues(formAction)} className="space-y-6">
+      {state?.error && <p className="alert alert-error">{state.error}</p>}
 
       <section className="card space-y-4">
         <h2>Meeting</h2>

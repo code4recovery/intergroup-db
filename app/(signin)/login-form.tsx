@@ -1,13 +1,14 @@
 "use client";
 
 import { useActionState } from "react";
+import { keepValues } from "@/components/keep-values";
 import { requestLink } from "./actions";
 
 export function LoginForm() {
   const [state, action, pending] = useActionState(requestLink, undefined);
   if (state?.ok) return <p className="text-sm text-stone-700">{state.ok}</p>;
   return (
-    <form action={action} className="space-y-3">
+    <form action={action} onSubmit={keepValues(action)} className="space-y-3">
       <div>
         <label className="label" htmlFor="email">
           Email address

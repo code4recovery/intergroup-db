@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { keepValues } from "@/components/keep-values";
 import { Field } from "./field";
 import type { FormState } from "./form-state";
 import type { AreaSuggestion } from "@/lib/area";
@@ -19,8 +20,8 @@ export function GroupForm({
   const [state, formAction, pending] = useActionState(action, undefined);
   const errors = state?.fields ?? {};
   return (
-    <form action={formAction} className="card space-y-4">
-      {state?.error && <p className="rounded-md bg-red-50 p-3 text-sm text-red-800">{state.error}</p>}
+    <form action={formAction} onSubmit={keepValues(formAction)} className="card space-y-4">
+      {state?.error && <p className="alert alert-error">{state.error}</p>}
       <Field label="Group name" name="name" error={errors.name}>
         <input id="name" name="name" className="input" defaultValue={defaults.name ?? ""} required />
       </Field>

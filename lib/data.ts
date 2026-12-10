@@ -4,7 +4,7 @@ import { db, schema } from "./db";
 import { diff, logChange } from "./history";
 import { schedulePublish } from "./feed";
 import { nowSql } from "./format";
-import { geocode } from "./geocode";
+import { ADDRESS_NOT_FOUND, geocode, geocodingEnabled } from "./geocode";
 import { MAX_PIN_DISTANCE, PIN_TOO_FAR, distanceMeters } from "./distance";
 import { LANGUAGE_REQUIRED, MEETING_TYPES, hasLanguage, typesProblem } from "./meeting-types";
 import {
@@ -157,8 +157,8 @@ function readLocation(form: FormData, prefix = ""): LocationInput {
 /**
  * Settles where the address puts the location (the center of the pin's allowed area) and checks
  * the pin is within MAX_PIN_DISTANCE of it. While the address is unchanged the saved point is
- * kept, whatever the form sends; a new or changed address uses the point from Find on map, or
- * the pin itself when there was no lookup. Returns an error message if the pin is too far.
+ * kept, whatever the form sends; a new or changed address uses the point geocodeLocation found
+ * (or, with lookups off, the pin itself). Returns an error message if the pin is too far.
  */
 export function settlePin(values: LocationInput, before: Location | null | undefined): string | undefined {
   const sameAddress = before && before.formattedAddress.toLowerCase() === values.formattedAddress.toLowerCase();
@@ -174,6 +174,32 @@ export function settlePin(values: LocationInput, before: Location | null | undef
   const center = { latitude: values.geocodedLatitude, longitude: values.geocodedLongitude };
   // A meter of slack for rounding: the map rounds dragged pins to six decimal places.
   if (distanceMeters(center, values as { latitude: number; longitude: number }) > MAX_PIN_DISTANCE + 1) return PIN_TOO_FAR;
+}
+
+/**
+ * Geocodes a new or changed address on the server, so no location is saved without a point from
+ * the geocoder, whatever the browser sent. Uses the geocoder's formatted address. If the browser's
+ * lookup was for a different address (or there was none), the pin moves to the new point.
+ * With lookups off (GEOCODER_URL=off) the coordinates are entered by hand.
+ * Returns an error message for the address field.
+ */
+export async function geocodeLocation(values: LocationInput, before: Location | null | undefined): Promise<string | undefined> {
+  if (!values.formattedAddress) return;
+  if (before && before.formattedAddress.toLowerCase() === values.formattedAddress.toLowerCase()) return;
+  if (!geocodingEnabled()) return; // the caller still requires latitude and longitude
+  const geo = await geocode(values.formattedAddress);
+  if (!geo) return ADDRESS_NOT_FOUND;
+  const lookedUp =
+    values.geocodedLatitude != null && values.geocodedLongitude != null
+      ? { latitude: values.geocodedLatitude, longitude: values.geocodedLongitude }
+      : null;
+  if (!lookedUp || values.latitude == null || values.longitude == null || distanceMeters(lookedUp, geo) > 1) {
+    values.latitude = geo.latitude;
+    values.longitude = geo.longitude;
+  }
+  values.formattedAddress = geo.formattedAddress;
+  values.geocodedLatitude = geo.latitude;
+  values.geocodedLongitude = geo.longitude;
 }
 
 /** Saves a location. Locations are unique by formatted address: a new one at a known address reuses it. */
@@ -193,19 +219,23 @@ export function upsertLocation(id: number | null, values: LocationInput, userId:
 }
 
 const REGION_REQUIRED = "Choose a region.";
+const POINT_REQUIRED = "Latitude and longitude are required.";
 
 export async function saveLocation(id: number | null, form: FormData, userId: number) {
   const values = readLocation(form);
   const before = id ? db.select().from(schema.locations).where(eq(schema.locations.id, id)).get() : null;
-  const pinError = settlePin(values, before);
-  // Name and region are checked here, not in upsertLocation: locations made from public requests
-  // and from the meeting form may not have them yet.
-  if (!values.name || !values.regionId || pinError) {
+  const addressError = await geocodeLocation(values, before);
+  const pinError = addressError ? undefined : settlePin(values, before);
+  const missingPoint = !addressError && (values.latitude == null || values.longitude == null);
+  // Name, region and point are checked by each caller: here, the meeting form and resolveAddress.
+  if (!values.name || !values.regionId || !values.formattedAddress || addressError || pinError || missingPoint) {
     throw new ValidationError({
       ...(values.name ? {} : { name: "Location name is required." }),
       ...(values.regionId ? {} : { regionId: REGION_REQUIRED }),
       ...(values.formattedAddress ? {} : { formattedAddress: "Address is required." }),
+      ...(addressError ? { formattedAddress: addressError } : {}),
       ...(pinError ? { latitude: pinError } : {}),
+      ...(missingPoint ? { latitude: POINT_REQUIRED } : {}),
     });
   }
   const locationId = upsertLocation(id, values, userId);
@@ -213,7 +243,22 @@ export async function saveLocation(id: number | null, form: FormData, userId: nu
   return locationId;
 }
 
-/** Finds a saved location for a free-text address from the public form, geocoding it if possible. */
+/** The region named after a city, preferring a top-level region ("San Jose" over a part of it). */
+function regionForCity(city: string | undefined) {
+  if (!city) return null;
+  const matches = db
+    .select()
+    .from(schema.regions)
+    .where(sql`lower(${schema.regions.name}) = ${city.toLowerCase()}`)
+    .all();
+  return (matches.find((r) => r.parentId == null) ?? matches[0])?.id ?? null;
+}
+
+/**
+ * Finds a saved location for a free-text address from the public form. A new location needs what
+ * the location page requires: a point from the geocoder, a name and a region (taken from the
+ * geocoder's city). Throws a ValidationError naming what's missing, to be fixed with Edit, then approve.
+ */
 export async function resolveAddress(address: string, name: string | null, userId: number | null) {
   const known = findLocationByAddress(address);
   if (known) return known.id;
@@ -222,16 +267,24 @@ export async function resolveAddress(address: string, name: string | null, userI
     const match = findLocationByAddress(geo.formattedAddress);
     if (match) return match.id;
   }
+  const regionId = regionForCity(geo?.city);
+  if (!geo || !name || !regionId) {
+    throw new ValidationError({
+      ...(geo ? {} : { address: ADDRESS_NOT_FOUND }),
+      ...(name ? {} : { locationName: "Location name is required." }),
+      ...(regionId ? {} : { regionId: REGION_REQUIRED }),
+    });
+  }
   return upsertLocation(
     null,
     {
       name,
-      formattedAddress: geo?.formattedAddress ?? address,
-      latitude: geo?.latitude ?? null,
-      longitude: geo?.longitude ?? null,
-      geocodedLatitude: geo?.latitude ?? null,
-      geocodedLongitude: geo?.longitude ?? null,
-      regionId: null,
+      formattedAddress: geo.formattedAddress,
+      latitude: geo.latitude,
+      longitude: geo.longitude,
+      geocodedLatitude: geo.latitude,
+      geocodedLongitude: geo.longitude,
+      regionId,
     },
     userId,
   );
@@ -276,9 +329,9 @@ export function readMeetingForm(form: FormData, userId: number | null, meetingId
   } else if (str(form, "locationId") === "new") {
     newLocation = readLocation(form, "loc_");
     if (!newLocation.formattedAddress) errors.loc_formattedAddress = "Enter the address of the new location.";
+    if (!newLocation.name) errors.loc_name = "Location name is required.";
     if (!newLocation.regionId) errors.loc_regionId = REGION_REQUIRED;
-    const pinError = settlePin(newLocation, null);
-    if (pinError) errors.loc_latitude = pinError;
+    // The address is geocoded and the pin checked in saveMeeting, which can wait for the geocoder.
   } else {
     locationId = num(form, "locationId");
     if (!locationId) errors.locationId = "Choose a location, or add a new one.";
@@ -328,6 +381,13 @@ export async function saveMeeting(
   requestId?: number,
 ) {
   const input = { ...data.input };
+  if (data.newLocation) {
+    const addressError = await geocodeLocation(data.newLocation, null);
+    const pinError = addressError ? undefined : settlePin(data.newLocation, null);
+    if (addressError) throw new ValidationError({ loc_formattedAddress: addressError });
+    if (pinError) throw new ValidationError({ loc_latitude: pinError });
+    if (data.newLocation.latitude == null || data.newLocation.longitude == null) throw new ValidationError({ loc_latitude: POINT_REQUIRED });
+  }
   if (data.newLocation) input.locationId = upsertLocation(null, data.newLocation, userId);
   const before = id ? db.select().from(schema.meetings).where(eq(schema.meetings.id, id)).get() : null;
   // Slugs are made from the name once and then kept, since changing one breaks links to the meeting.

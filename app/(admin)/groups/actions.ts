@@ -1,5 +1,6 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { searchAreaGroups, type AreaSuggestion } from "@/lib/area";
 import { requireUser } from "@/lib/auth";
@@ -21,12 +22,16 @@ export async function saveGroupAction(id: number | null, _prev: FormState, form:
 export async function saveContactAction(groupId: number, contactId: number | null, form: FormData) {
   const user = await requireUser();
   saveContact(contactId, groupId, form, user.id);
+  // A redirect that only adds #contacts is handled as a scroll on the same page, without new data; refresh() re-renders it.
+  refresh();
   redirect(`/groups/${groupId}#contacts`);
 }
 
 export async function deleteContactAction(groupId: number, contactId: number) {
   const user = await requireUser();
   deleteContact(contactId, user.id);
+  // A redirect that only adds #contacts is handled as a scroll on the same page, without new data; refresh() re-renders it.
+  refresh();
   redirect(`/groups/${groupId}#contacts`);
 }
 
