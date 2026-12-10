@@ -10,8 +10,9 @@ if (!email) {
 const normalized = email.trim().toLowerCase();
 const existing = db.select().from(schema.users).where(eq(schema.users.email, normalized)).get();
 if (existing) {
-  db.update(schema.users).set({ name: name ?? existing.name, role: role as "admin" | "editor" }).where(eq(schema.users.id, existing.id)).run();
-  console.log(`Updated ${normalized} (${role})`);
+  // Also restores a deleted user.
+  db.update(schema.users).set({ name: name ?? existing.name, role: role as "admin" | "editor", deletedAt: null }).where(eq(schema.users.id, existing.id)).run();
+  console.log(`${existing.deletedAt ? "Restored" : "Updated"} ${normalized} (${role})`);
 } else {
   db.insert(schema.users).values({ email: normalized, name: name ?? null, role: role as "admin" | "editor" }).run();
   console.log(`Added ${normalized} (${role})`);

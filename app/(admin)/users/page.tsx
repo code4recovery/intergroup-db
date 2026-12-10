@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
-import { not, like } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { requireAdmin } from "@/lib/auth";
 import { db, schema } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
-import { addUserAction, removeUserAction, setRoleAction } from "./actions";
+import { RoleSelect } from "@/components/role-select";
+import { ArchiveButton } from "@/components/archive-button";
+import { addUserAction, deleteUserAction, restoreUserAction, setRoleAction } from "./actions";
 
 // Admin pages read the session and live data on every request.
 export const instant = false;
@@ -19,10 +21,11 @@ const ERRORS: Record<string, string> = {
 export default async function UsersPage({ searchParams }: PageProps<"/users">) {
   const me = await requireAdmin();
   const { error } = await searchParams;
-  const users = db.select().from(schema.users).where(not(like(schema.users.email, "removed-%"))).orderBy(schema.users.email).all();
+  // Deleted users last, struck through, so they can be restored.
+  const users = db.select().from(schema.users).orderBy(sql`${schema.users.deletedAt} is not null`, schema.users.email).all();
 
   return (
-    <div className="max-w-3xl space-y-4">
+    <div className="space-y-4">
       <h1>Users</h1>
       <p className="text-sm text-stone-600">People who can sign in. They get a sign-in link by email; there are no passwords.</p>
       {typeof error === "string" && ERRORS[error] && <p className="rounded-md bg-red-50 p-2 text-sm text-red-800">{ERRORS[error]}</p>}
@@ -38,26 +41,44 @@ export default async function UsersPage({ searchParams }: PageProps<"/users">) {
             </tr>
           </thead>
           <tbody>
-            {users.map((u) => (
-              <tr key={u.id}>
-                <td>{u.email}</td>
-                <td>{u.name}</td>
-                <td>{u.role}</td>
-                <td className="text-stone-600">{formatDateTime(u.lastLoginAt) || "never"}</td>
-                <td className="whitespace-nowrap text-right">
-                  {u.id !== me.id && (
-                    <div className="flex justify-end gap-2">
-                      <form action={setRoleAction.bind(null, u.id, u.role === "admin" ? "editor" : "admin")}>
-                        <button className="btn">{u.role === "admin" ? "Make editor" : "Make admin"}</button>
+            {users.map((u) =>
+              u.deletedAt ? (
+                <tr key={u.id} className="text-stone-500">
+                  {/* Users deleted before soft delete may still carry a removed-<id>- prefix (when their email was reused). */}
+                  <td className="line-through">{u.email.replace(/^removed-\d+-/, "")}</td>
+                  <td className="line-through">{u.name}</td>
+                  <td className="line-through">{u.role === "admin" ? "Admin" : "Editor"}</td>
+                  <td>Deleted {formatDateTime(u.deletedAt)}</td>
+                  <td className="whitespace-nowrap text-right">
+                    <form action={restoreUserAction.bind(null, u.id)}>
+                      <button className="btn">Restore</button>
+                    </form>
+                  </td>
+                </tr>
+              ) : (
+                <tr key={u.id}>
+                  <td>{u.email}</td>
+                  <td>{u.name}</td>
+                  <td>
+                    <RoleSelect
+                      key={u.role}
+                      action={setRoleAction.bind(null, u.id)}
+                      role={u.role}
+                      disabled={u.id === me.id}
+                      label={`Role for ${u.email}`}
+                    />
+                  </td>
+                  <td className="text-stone-600">{formatDateTime(u.lastLoginAt) || "never"}</td>
+                  <td className="whitespace-nowrap text-right">
+                    {u.id !== me.id && (
+                      <form action={deleteUserAction.bind(null, u.id)}>
+                        <ArchiveButton label="Delete" pendingLabel="Deleting…" icon="delete" />
                       </form>
-                      <form action={removeUserAction.bind(null, u.id)}>
-                        <button className="btn btn-danger">Remove</button>
-                      </form>
-                    </div>
-                  )}
-                </td>
-              </tr>
-            ))}
+                    )}
+                  </td>
+                </tr>
+              ),
+            )}
           </tbody>
         </table>
       </div>
