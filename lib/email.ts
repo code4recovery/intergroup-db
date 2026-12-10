@@ -1,4 +1,5 @@
 import "server-only";
+import { headers } from "next/headers";
 import { appUrl } from "./format";
 
 type Message = { to: string | string[]; subject: string; text: string; replyTo?: string };
@@ -27,6 +28,24 @@ export async function sendEmail(message: Message) {
 }
 
 export { appUrl } from "./format";
+
+/**
+ * A full URL for a link in an email. In development it uses the address the request came in on,
+ * so links work on whatever port or host the dev server is using. Elsewhere it's always APP_URL:
+ * trusting the request's Host header there would let someone get a sign-in link pointed at their site.
+ */
+export async function emailLinkUrl(path: string) {
+  if (process.env.NODE_ENV === "development") {
+    try {
+      const h = await headers();
+      const host = h.get("x-forwarded-host") ?? h.get("host");
+      if (host) return `${h.get("x-forwarded-proto") ?? "http"}://${host}${path}`;
+    } catch {
+      // Not in a request (a script, say): fall back to APP_URL.
+    }
+  }
+  return appUrl(path);
+}
 
 const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
