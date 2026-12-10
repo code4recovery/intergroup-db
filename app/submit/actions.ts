@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { and, eq, isNull } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import type { RequestData } from "@/lib/db/schema";
-import { appUrl, sendEmail } from "@/lib/email";
+import { emailLinkUrl, sendEmail } from "@/lib/email";
 import { LANGUAGE_REQUIRED, MEETING_TYPES, hasLanguage, typesProblem } from "@/lib/meeting-types";
 import { clean, cleanEmail, cleanNotes, cleanUrl, parseTime, readContributionFields, readEndTime } from "@/lib/normalize";
 import { meetingAsRequestData, REQUEST_FIELDS, sameValue } from "@/lib/requests";
@@ -119,7 +119,7 @@ export async function submitRequest(_prev: SubmitState, form: FormData): Promise
       to: office,
       replyTo: submitterEmail!,
       subject: `${what} request: ${data.name ?? (meetingId ? meetingAsRequestData(meetingId).name : "")}`,
-      text: `${submitterName ?? "Someone"} (${submitterEmail}) sent a request.\n\n${summary}\n\n${request.message ?? ""}\n\nReview it: ${appUrl(`/requests/${request.id}`)}`,
+      text: `${submitterName ?? "Someone"} (${submitterEmail}) sent a request.\n\n${summary}\n\n${request.message ?? ""}\n\nReview it: ${await emailLinkUrl(`/requests/${request.id}`)}`,
     });
   }
   if (form.get("sendCopy")) {

@@ -22,6 +22,8 @@ export const users = sqliteTable("users", {
   name: text("name"),
   role: text("role", { enum: ["admin", "editor"] }).notNull().default("editor"),
   lastLoginAt: text("last_login_at"),
+  /** When the user was deleted (soft: the row and its history stay, but they can't sign in). */
+  deletedAt: text("deleted_at"),
   ...timestamps,
 });
 

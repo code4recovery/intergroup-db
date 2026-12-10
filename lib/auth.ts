@@ -5,7 +5,7 @@ import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq, gt, isNull, lt, or } from "drizzle-orm";
 import { db, schema } from "./db";
-import { appUrl, sendEmail } from "./email";
+import { emailLinkUrl, sendEmail } from "./email";
 import { nowSql } from "./format";
 import { logChange } from "./history";
 
@@ -42,7 +42,7 @@ export async function registerUser(email: string, name: string) {
 /** Emails a sign-in link. Does nothing (silently) for unknown addresses. */
 export async function sendLoginLink(email: string) {
   const user = db.select().from(schema.users).where(eq(schema.users.email, email.trim().toLowerCase())).get();
-  if (!user) return;
+  if (!user || user.deletedAt) return;
   const token = randomBytes(32).toString("base64url");
   db.delete(schema.loginTokens).where(lt(schema.loginTokens.expiresAt, nowSql())).run();
   db.insert(schema.loginTokens)
@@ -51,7 +51,7 @@ export async function sendLoginLink(email: string) {
   await sendEmail({
     to: user.email,
     subject: "Sign in to the Meeting Database",
-    text: `Click to sign in (link expires in ${TOKEN_MINUTES} minutes):\n\n${appUrl(`/auth/verify?token=${token}`)}\n\nIf you didn't ask for this, you can ignore this email.`,
+    text: `Click to sign in (link expires in ${TOKEN_MINUTES} minutes):\n\n${await emailLinkUrl(`/auth/verify?token=${token}`)}\n\nIf you didn't ask for this, you can ignore this email.`,
   });
 }
 
@@ -69,6 +69,8 @@ export async function redeemLoginToken(token: string) {
     )
     .get();
   if (!row) return false;
+  const owner = db.select({ deletedAt: schema.users.deletedAt }).from(schema.users).where(eq(schema.users.id, row.userId)).get();
+  if (!owner || owner.deletedAt) return false;
   if (!row.usedAt) {
     db.update(schema.loginTokens).set({ usedAt: nowSql() }).where(eq(schema.loginTokens.tokenHash, row.tokenHash)).run();
   }
@@ -94,7 +96,7 @@ export async function getUser(): Promise<User | null> {
     .select({ user: schema.users })
     .from(schema.sessions)
     .innerJoin(schema.users, eq(schema.users.id, schema.sessions.userId))
-    .where(and(eq(schema.sessions.idHash, hash(sessionId)), gt(schema.sessions.expiresAt, nowSql())))
+    .where(and(eq(schema.sessions.idHash, hash(sessionId)), gt(schema.sessions.expiresAt, nowSql()), isNull(schema.users.deletedAt)))
     .get();
   return row?.user ?? null;
 }

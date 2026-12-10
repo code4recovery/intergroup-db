@@ -3,11 +3,38 @@
 import { useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 
+const icons = {
+  /** A box with a lid. */
+  archive: (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="4" width="18" height="4" rx="1" />
+      <path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8" />
+      <path d="M10 12h4" />
+    </svg>
+  ),
+  /** A trash can. */
+  delete: (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 7h16" />
+      <path d="M9 7V4h6v3" />
+      <path d="M6 7l1 13h10l1-13" />
+    </svg>
+  ),
+};
+
 /**
- * Archive button for a form: the first click asks "Are you sure?" (in red), the second submits.
+ * Archive (or delete) button for a form: the first click asks "Are you sure?" (in red), the second submits.
  * Clicking anywhere else, moving focus away, or pressing Escape cancels.
  */
-export function ArchiveButton() {
+export function ArchiveButton({
+  label = "Archive meeting",
+  pendingLabel = "Archiving…",
+  icon = "archive",
+}: {
+  label?: string;
+  pendingLabel?: string;
+  icon?: keyof typeof icons;
+}) {
   const [confirming, setConfirming] = useState(false);
   const { pending } = useFormStatus();
   const button = useRef<HTMLButtonElement>(null);
@@ -34,12 +61,8 @@ export function ArchiveButton() {
       onBlur={() => setConfirming(false)}
       onKeyDown={(e) => e.key === "Escape" && setConfirming(false)}
     >
-      <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-        <rect x="3" y="4" width="18" height="4" rx="1" />
-        <path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8" />
-        <path d="M10 12h4" />
-      </svg>
-      {pending ? "Archiving…" : confirming ? "Are you sure?" : "Archive meeting"}
+      {icons[icon]}
+      {pending ? pendingLabel : confirming ? "Are you sure?" : label}
     </button>
   );
 }
