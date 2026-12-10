@@ -136,6 +136,19 @@ body {
   .error {
     @apply mt-1 text-xs text-red-700;
   }
+  /* Status messages: errors, warnings and confirmations above a form or page. */
+  .alert {
+    @apply rounded-md border px-4 py-3 text-sm;
+  }
+  .alert-error {
+    @apply border-red-200 bg-red-50 text-red-800;
+  }
+  .alert-warning {
+    @apply border-amber-200 bg-amber-50 text-amber-900;
+  }
+  .alert-success {
+    @apply border-green-200 bg-green-50 text-green-900;
+  }
   .card {
     @apply rounded-lg border border-stone-200 bg-surface p-5 shadow-xs;
   }

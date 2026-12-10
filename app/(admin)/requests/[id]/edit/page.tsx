@@ -45,8 +45,8 @@ export default async function EditRequestPage({ params }: PageProps<"/requests/[
       </Link>
       <h1>Edit, then approve</h1>
       {defaults.newLocation && (
-        <p className="rounded-md bg-amber-50 p-2 text-sm text-amber-900">
-          The address isn&apos;t a saved location yet. Use “Find on map” to confirm it, or pick a saved location.
+        <p className="alert alert-warning">
+          The address isn&apos;t a saved location yet. Check the new location below, or pick a saved location.
         </p>
       )}
       <MeetingForm action={approveWithEditsAction.bind(null, id)} {...formOptions()} defaults={defaults} submitLabel="Save and approve" />

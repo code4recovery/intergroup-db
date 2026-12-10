@@ -28,7 +28,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/users">) {
     <div className="space-y-4">
       <h1>Users</h1>
       <p className="text-sm text-stone-600">People who can sign in. They get a sign-in link by email; there are no passwords.</p>
-      {typeof error === "string" && ERRORS[error] && <p className="rounded-md bg-red-50 p-2 text-sm text-red-800">{ERRORS[error]}</p>}
+      {typeof error === "string" && ERRORS[error] && <p className="alert alert-error">{ERRORS[error]}</p>}
       <div className="card overflow-x-auto p-0">
         <table className="table">
           <thead>

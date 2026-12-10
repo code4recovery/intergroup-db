@@ -2,6 +2,7 @@
 
 import Script from "next/script";
 import { useActionState, useMemo, useState, useTransition } from "react";
+import { keepValues } from "@/components/keep-values";
 import type { RequestData } from "@/lib/db/schema";
 import { DAYS } from "@/lib/format";
 import { TypeCheckboxes } from "@/components/type-checkboxes";
@@ -9,7 +10,7 @@ import { DEFAULT_LANGUAGE } from "@/lib/meeting-types";
 import { DEFAULT_DURATION, durationMinutes } from "@/lib/normalize";
 import { Field } from "@/components/field";
 import { AttendanceCheckboxes } from "@/components/attendance-checkboxes";
-import { lookupMeeting, submitRequest } from "./actions";
+import { lookupAddress, lookupMeeting, submitRequest } from "./actions";
 
 type Kind = "new" | "change" | "close";
 
@@ -67,9 +68,9 @@ export function SubmitForm({
   const chosen = meetings.find((m) => m.slug === slug);
 
   return (
-    <form action={action} className="space-y-6">
+    <form action={action} onSubmit={keepValues(action)} className="space-y-6">
       {turnstileSiteKey && <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer />}
-      {state?.error && <p className="rounded-md bg-red-50 p-3 text-sm text-red-800">{state.error}</p>}
+      {state?.error && <p className="alert alert-error">{state.error}</p>}
       <input type="text" name="company" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
 
       <section className="card space-y-3">
@@ -173,12 +174,10 @@ export function SubmitForm({
             <AttendanceCheckboxes value={attendance} onChange={setAttendance} />
             {attendance !== "online" ? (
               <div className="grid gap-4 md:grid-cols-2">
-                <Field label="Location name" name="locationName" hint="e.g. the church or club name">
-                  <input id="locationName" name="locationName" className="input" defaultValue={data.locationName ?? ""} />
+                <Field label="Location name" name="locationName" hint="e.g. the church or club name" error={errors.locationName}>
+                  <input id="locationName" name="locationName" className="input" defaultValue={data.locationName ?? ""} required />
                 </Field>
-                <Field label="Street address" name="address" error={errors.address}>
-                  <input id="address" name="address" className="input" defaultValue={data.address ?? ""} />
-                </Field>
+                <AddressField defaultValue={data.address ?? ""} serverError={errors.address} />
               </div>
             ) : (
               <Field label="City" name="city" error={errors.city} hint="The city the meeting is based in.">
@@ -246,5 +245,47 @@ export function SubmitForm({
         </button>
       </section>
     </form>
+  );
+}
+
+/** Street address, checked against the geocoder when the field loses focus and replaced with its formatted version. */
+function AddressField({ defaultValue, serverError }: { defaultValue: string; serverError?: string }) {
+  const [address, setAddress] = useState(defaultValue);
+  const [checked, setChecked] = useState(defaultValue);
+  const [error, setError] = useState<string | null>(null);
+  const [checking, startChecking] = useTransition();
+
+  const check = () => {
+    if (!address.trim() || address === checked) return;
+    setChecked(address);
+    startChecking(async () => {
+      const result = await lookupAddress(address);
+      setError(result.error ?? null);
+      if (result.formattedAddress) {
+        setAddress(result.formattedAddress);
+        setChecked(result.formattedAddress);
+      }
+    });
+  };
+
+  return (
+    <Field
+      label="Street address"
+      name="address"
+      error={error ?? (address === checked ? serverError : undefined)}
+      hint={checking ? "Checking the address…" : undefined}
+    >
+      <input
+        id="address"
+        name="address"
+        className="input"
+        value={address}
+        onChange={(e) => {
+          setAddress(e.target.value);
+          setError(null);
+        }}
+        onBlur={check}
+      />
+    </Field>
   );
 }

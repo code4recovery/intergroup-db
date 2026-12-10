@@ -97,7 +97,7 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
             ← Groups
           </Link>
           <h1 className="mt-1">{group.name}</h1>
-          {saved && <p className="mt-2 rounded-md bg-green-50 p-2 text-sm text-green-900">Saved.</p>}
+          {saved && <p className="mt-2 alert alert-success">Saved.</p>}
         </div>
 
         <GroupForm key={group.updatedAt} action={saveGroupAction.bind(null, id)} defaults={group} areaMatch={areaMatch(group)} />

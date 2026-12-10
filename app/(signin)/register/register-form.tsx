@@ -2,6 +2,7 @@
 
 import Script from "next/script";
 import { useActionState } from "react";
+import { keepValues } from "@/components/keep-values";
 import { register } from "./actions";
 
 /** `turnstileSiteKey` is null when Turnstile isn't set up. */
@@ -10,7 +11,7 @@ export function RegisterForm({ turnstileSiteKey }: { turnstileSiteKey: string | 
   if (state?.ok) return <p className="text-sm text-stone-700">{state.ok}</p>;
   const fields = state?.fields ?? {};
   return (
-    <form action={action} className="space-y-3">
+    <form action={action} onSubmit={keepValues(action)} className="space-y-3">
       {turnstileSiteKey && <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer />}
       {/* Honeypot: hidden from people, filled in by bots. */}
       <input type="text" name="company" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />

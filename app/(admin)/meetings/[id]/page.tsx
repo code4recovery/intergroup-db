@@ -36,11 +36,11 @@ export default async function MeetingPage({ params, searchParams }: PageProps<"/
           </Link>
           <h1 className="mt-1">{meeting.name}</h1>
           {meeting.archivedAt && (
-            <p className="mt-2 rounded-md bg-amber-50 p-2 text-sm text-amber-900">
+            <p className="mt-2 alert alert-warning">
               Archived {formatDateTime(meeting.archivedAt)}. It is hidden from the public list.
             </p>
           )}
-          {saved && <p className="mt-2 rounded-md bg-green-50 p-2 text-sm text-green-900">Saved. The public list has been updated.</p>}
+          {saved && <p className="mt-2 alert alert-success">Saved. The public list has been updated.</p>}
         </div>
         <MeetingForm
           key={meeting.updatedAt}
