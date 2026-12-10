@@ -157,8 +157,8 @@ function readLocation(form: FormData, prefix = ""): LocationInput {
 /**
  * Settles where the address puts the location (the center of the pin's allowed area) and checks
  * the pin is within MAX_PIN_DISTANCE of it. While the address is unchanged the saved point is
- * kept, whatever the form sends; a new or changed address uses the point from Find on map, or
- * the pin itself when there was no lookup. Returns an error message if the pin is too far.
+ * kept, whatever the form sends; a new or changed address uses the point geocodeLocation found
+ * (or, with lookups off, the pin itself). Returns an error message if the pin is too far.
  */
 export function settlePin(values: LocationInput, before: Location | null | undefined): string | undefined {
   const sameAddress = before && before.formattedAddress.toLowerCase() === values.formattedAddress.toLowerCase();
