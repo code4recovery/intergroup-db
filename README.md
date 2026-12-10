@@ -102,11 +102,12 @@ fly ssh console -C "npm run user:add -- you@example.org 'Your Name' admin"
 
 - Every secret is optional: without `RESEND_API_KEY`, sign-in links are printed to `fly logs`;
   without the backup keys the app runs without backups (the start script says so in the log).
-- Public browser keys (the Turnstile site key) go in `[build.args]` in `fly.toml`.
+- The Turnstile site key is read when pages are served, so it is set like the other secrets, with no rebuild.
 - The database is continuously backed up by Litestream to the private bucket; a fresh volume is
   restored from it automatically on start.
-- Custom domains: `fly certs add db.aasanjose.org`, point DNS at the app, then change `APP_URL` in
-  `fly.toml`. Point `feed.aasanjose.org` at the feed bucket (Tigris custom domain).
+- Custom domains: the app is at `database.aasanjose.org` (`fly certs add database.aasanjose.org`, a CNAME to
+  `intergroup-db.fly.dev`, and `APP_URL` in `fly.toml`). Point `feed.aasanjose.org` at the feed bucket (Tigris
+  custom domain); until then the feed is at https://intergroup-db-feed.fly.storage.tigris.dev/meetings.json.
 
 **After that**, pushes to `main` deploy automatically once the checks pass (`.github/workflows/ci.yml`).
 Deploying needs a `FLY_API_TOKEN` repository secret:

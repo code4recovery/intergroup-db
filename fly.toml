@@ -4,8 +4,8 @@ app = "intergroup-db"
 primary_region = "sjc"
 
 [env]
-  # Used in sign-in links. Change to https://db.aasanjose.org once that domain points here (fly certs add).
-  APP_URL = "https://intergroup-db.fly.dev"
+  # Used in sign-in links and each meeting's feedback_url in the feed (fly certs add database.aasanjose.org).
+  APP_URL = "https://database.aasanjose.org"
   DATABASE_PATH = "/data/app.db"
   TIMEZONE = "America/Los_Angeles"
 
