@@ -7,6 +7,7 @@ import { db, schema } from "@/lib/db";
 import { logChange } from "@/lib/history";
 import { nowSql } from "@/lib/format";
 import { clean, cleanEmail } from "@/lib/normalize";
+import { deleteUser } from "@/lib/users";
 
 export async function addUserAction(form: FormData) {
   const admin = await requireAdmin();
@@ -43,14 +44,7 @@ export async function setRoleAction(id: number, form: FormData) {
 export async function deleteUserAction(id: number) {
   const admin = await requireAdmin();
   if (id === admin.id) redirect("/users?error=self");
-  const user = db.select().from(schema.users).where(eq(schema.users.id, id)).get();
-  if (user && !user.deletedAt) {
-    db.delete(schema.sessions).where(eq(schema.sessions.userId, id)).run();
-    db.delete(schema.loginTokens).where(eq(schema.loginTokens.userId, id)).run();
-    const now = nowSql();
-    db.update(schema.users).set({ deletedAt: now, updatedAt: now }).where(eq(schema.users.id, id)).run();
-    logChange({ userId: admin.id, entityType: "user", entityId: id, action: "delete", diff: { deletedAt: [null, now] } });
-  }
+  deleteUser(id, admin.id);
   redirect("/users");
 }
 
