@@ -22,11 +22,11 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
-    "import": "tsx scripts/import.ts",
-    "user:add": "tsx scripts/add-user.ts",
-    "sync:area": "tsx scripts/sync-area.ts",
-    "compare": "tsx scripts/compare-live.ts",
-    "add-english": "tsx scripts/add-english.ts",
+    "import": "tsx --env-file-if-exists=.env.local scripts/import.ts",
+    "user:add": "tsx --env-file-if-exists=.env.local scripts/add-user.ts",
+    "sync:area": "tsx --env-file-if-exists=.env.local scripts/sync-area.ts",
+    "compare": "tsx --env-file-if-exists=.env.local scripts/compare-live.ts",
+    "add-english": "tsx --env-file-if-exists=.env.local scripts/add-english.ts",
     "icons": "tsx scripts/make-icons.ts"
   },
   "dependencies": {

@@ -127,8 +127,7 @@ The server checks hourly and when it starts, and imports when the last import is
   and shows the linked group's name and city.
 - Each group whose service number matches gets the full Area record, shown on its page. Saving a new
   number links it right away.
-- `npm run sync:area` imports now (pass the `AIRTABLE_*` settings, for example with
-  `npx tsx --env-file=.env.local scripts/sync-area.ts`).
+- `npm run sync:area` imports now. Like the other `npm run` scripts, it reads `.env.local` when there is one.
 
 ## License
 
