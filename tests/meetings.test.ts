@@ -3,10 +3,10 @@ import fs from "node:fs";
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { db, schema } from "@/lib/db";
-import { ValidationError, readMeetingForm, saveMeeting, setMeetingArchived } from "@/lib/data";
+import { GROUP_REQUIRED, ValidationError, readMeetingForm, saveMeeting, setMeetingArchived } from "@/lib/data";
 import { buildFeed, publishFeed } from "@/lib/feed";
 import { LOCAL_FEED_PATH } from "@/lib/storage";
-import { approveRequest } from "@/lib/requests";
+import { approveRequest, markApprovedAfterEdit, needsGroup } from "@/lib/requests";
 import { ensureRegion } from "@/lib/regions";
 
 let userId: number;
@@ -197,7 +197,7 @@ describe("approving a public request", () => {
       .insert(schema.requests)
       .values({
         kind: "new",
-        data: { name: "Requested Meeting", day: 4, time: "12:00", types: ["O"], attendance: "online", city: "San Jose, CA, USA", conferenceUrl: "https://zoom.us/j/9" },
+        data: { name: "Requested Meeting", day: 4, time: "12:00", types: ["O"], attendance: "online", city: "San Jose, CA, USA", conferenceUrl: "https://zoom.us/j/9", groupName: "Requested Group" },
         submitterEmail: "someone@example.org",
       })
       .returning()
@@ -212,5 +212,89 @@ describe("approving a public request", () => {
 
     const history = db.select().from(schema.changes).where(eq(schema.changes.entityId, meetingId!)).all();
     expect(history).toContainEqual(expect.objectContaining({ action: "create", requestId: request.id }));
+  });
+
+  /** A pending online request; override its data or submitter per test. */
+  function newRequest(name: string, extra: Partial<typeof schema.requests.$inferInsert> = {}, data: Record<string, unknown> = {}) {
+    return db
+      .insert(schema.requests)
+      .values({
+        kind: "new",
+        data: { name, day: 1, time: "18:00", types: ["O"], attendance: "online", city: "San Jose, CA, USA", conferenceUrl: "https://zoom.us/j/1", groupName: "Contact Test Group", ...data },
+        submitterName: "Pat",
+        submitterEmail: "pat@example.org",
+        ...extra,
+      })
+      .returning()
+      .get();
+  }
+  const contactsOf = (groupId: number) => db.select().from(schema.contacts).where(eq(schema.contacts.groupId, groupId)).all();
+  const meetingById = (id: number) => db.select().from(schema.meetings).where(eq(schema.meetings.id, id)).get()!;
+
+  it("won't approve without a group, and changes nothing", async () => {
+    const request = newRequest("Groupless Request", {}, { groupName: null });
+    expect(needsGroup(request)).toBe(true);
+    const error = await approveRequest(request, userId).catch((e) => e);
+    expect(error).toBeInstanceOf(ValidationError);
+    expect(error.fields).toEqual({ groupName: GROUP_REQUIRED });
+    expect(db.select().from(schema.meetings).where(eq(schema.meetings.name, "Groupless Request")).all()).toEqual([]);
+    expect(db.select().from(schema.requests).where(eq(schema.requests.id, request.id)).get()!.status).toBe("pending");
+  });
+
+  it("keeps a change request's current group", async () => {
+    const meetingId = await approveRequest(newRequest("Has A Group", {}, { groupName: "Kept Group" }), userId);
+    const change = newRequest("Has A Group", { kind: "change", meetingId }, { groupName: undefined, notes: "New notes" });
+    expect(needsGroup(change)).toBe(false);
+  });
+
+  it("adds the submitter as a contact of the group", async () => {
+    const request = newRequest("Contact Group Meeting", {}, { groupName: "New Contact Group" });
+    const meeting = meetingById((await approveRequest(request, userId))!);
+    const group = db.select().from(schema.groups).where(eq(schema.groups.id, meeting.groupId!)).get()!;
+    expect(group.name).toBe("New Contact Group");
+    expect(contactsOf(group.id)).toEqual([
+      expect.objectContaining({ name: "Pat", email: "pat@example.org", notes: `Sent request #${request.id}.` }),
+    ]);
+    const history = db.select().from(schema.changes).where(eq(schema.changes.requestId, request.id)).all();
+    expect(history).toContainEqual(expect.objectContaining({ entityType: "contact", action: "create" }));
+  });
+
+  it("adds the contact to the meeting's existing group, once per email", async () => {
+    const first = meetingById((await approveRequest(newRequest("Grouped Meeting", {}, { groupName: "Contact Test Group" }), userId))!);
+    await approveRequest(newRequest("Grouped Meeting 2", { submitterEmail: "PAT@example.org" }, { groupName: "Contact Test Group" }), userId);
+    expect(contactsOf(first.groupId!)).toHaveLength(1);
+  });
+
+  it("uses the email as the name when the submitter gave none", async () => {
+    const meeting = meetingById((await approveRequest(newRequest("Nameless Submitter", { submitterName: null }, { groupName: "Nameless Group" }), userId))!);
+    expect(contactsOf(meeting.groupId!)).toEqual([expect.objectContaining({ name: "pat@example.org" })]);
+  });
+
+  it("needs a group in the edit-then-approve form", () => {
+    const error = (() => {
+      try {
+        readMeetingForm(onlineForm({ name: "No Group Edit" }), userId, null, { requireGroup: true });
+      } catch (e) {
+        return e as ValidationError;
+      }
+    })();
+    expect(error?.fields).toEqual({ groupName: GROUP_REQUIRED });
+  });
+
+  it("adds the contact when a request is approved with edits", async () => {
+    const request = newRequest("Edited Request");
+    const form = onlineForm({ name: "Edited Request Meeting", groupName: "Edited Group" });
+    const meetingId = await saveMeeting(null, readMeetingForm(form, userId, null, { requireGroup: true }), userId, request.id);
+    markApprovedAfterEdit(request, meetingId, userId);
+    const meeting = meetingById(meetingId);
+    expect(contactsOf(meeting.groupId!)).toEqual([expect.objectContaining({ email: "pat@example.org" })]);
+  });
+
+  it("adds no contact for a close request", async () => {
+    const meetingId = await approveRequest(newRequest("Closing Meeting", { submitterEmail: "other@example.org" }, { groupName: "Closing Group" }), userId);
+    const close = newRequest("Closing Meeting", { kind: "close", meetingId, submitterEmail: "closer@example.org" });
+    await approveRequest(close, userId);
+    const groupId = meetingById(meetingId!).groupId!;
+    expect(contactsOf(groupId).map((c) => c.email)).toEqual(["other@example.org"]);
   });
 });

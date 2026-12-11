@@ -49,7 +49,7 @@ export default async function EditRequestPage({ params }: PageProps<"/requests/[
           The address isn&apos;t a saved location yet. Check the new location below, or pick a saved location.
         </p>
       )}
-      <MeetingForm action={approveWithEditsAction.bind(null, id)} {...formOptions()} defaults={defaults} submitLabel="Save and approve" />
+      <MeetingForm action={approveWithEditsAction.bind(null, id)} {...formOptions()} defaults={defaults} submitLabel="Save and approve" groupRequired />
     </div>
   );
 }

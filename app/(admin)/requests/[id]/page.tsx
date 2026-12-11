@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { requireUser } from "@/lib/auth";
 import { db, schema } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
-import { meetingAsRequestData, REQUEST_FIELDS, sameValue } from "@/lib/requests";
+import { meetingAsRequestData, needsGroup, REQUEST_FIELDS, sameValue } from "@/lib/requests";
 import { approveAction, declineAction } from "../actions";
 
 // Admin pages read the session and live data on every request.
@@ -35,6 +35,9 @@ export default async function RequestPage({ params, searchParams }: PageProps<"/
   const reviewer = request.reviewedBy ? db.select().from(schema.users).where(eq(schema.users.id, request.reviewedBy)).get() : null;
   const meeting = request.meetingId ? db.select().from(schema.meetings).where(eq(schema.meetings.id, request.meetingId)).get() : null;
   const current = request.meetingId ? meetingAsRequestData(request.meetingId) : {};
+  const groupMissing = needsGroup(request);
+  // Approve was clicked without a group: the warning becomes an error.
+  const triedApprove = String(missing ?? "").split(",").includes("groupName");
   const show = (f: (typeof REQUEST_FIELDS)[number], v: unknown) =>
     v == null || v === "" || (Array.isArray(v) && !v.length) ? <span className="text-stone-400">—</span> : f.format ? f.format(v) : String(v);
 
@@ -110,6 +113,12 @@ export default async function RequestPage({ params, searchParams }: PageProps<"/
         </div>
       )}
 
+      {request.status === "pending" && groupMissing && (
+        <p className={`alert ${triedApprove ? "alert-error" : "alert-warning"}`}>
+          This meeting has no group yet. Use Edit, then approve to pick one or add a new one:{" "}
+          {request.submitterName ?? request.submitterEmail ?? "the person who sent the request"} will be added as its contact.
+        </p>
+      )}
       {request.status === "pending" && missingParts.length > 0 && (
         <p className="alert alert-error">
           This request adds a new location, which needs {listParts(missingParts)}. Use Edit, then approve to add{" "}

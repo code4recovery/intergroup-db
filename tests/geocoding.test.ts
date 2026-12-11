@@ -86,7 +86,7 @@ describe("approving a request as submitted", () => {
   const request = (data: Record<string, unknown>) =>
     db
       .insert(schema.requests)
-      .values({ kind: "new", data: { day: 2, time: "19:00", types: ["O"], attendance: "in_person", ...data }, submitterEmail: "someone@example.org" })
+      .values({ kind: "new", data: { day: 2, time: "19:00", types: ["O"], attendance: "in_person", groupName: "Geo Test Group", ...data }, submitterEmail: "someone@example.org" })
       .returning()
       .get();
 
