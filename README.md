@@ -64,6 +64,9 @@ GitHub Actions runs all four checks on every pull request and push to `main`
 
 ## Importing from the Google Sheet
 
+The sheet's first row must be its column names. If it isn't (for example after the sheet was sorted with
+its header row), the import stops, says which row they're on, and changes nothing.
+
 ```bash
 npm run import -- --dry-run         # show what would be created and every normalization
 npm run import -- --reset           # replace meetings, groups and locations
@@ -74,7 +77,7 @@ npm run import -- path/to/file.csv  # import a downloaded CSV instead
 Normalization:
 
 - **Groups** are unique by name, ignoring case, spacing and punctuation ("Forged From Adversity" = "Forged from Adversity").
-- **Groups are inferred** for meetings with an empty Group column when the same meeting name repeats at no more than one address and one online link (format suffixes like "-- Online" are ignored, so "10:10 Group -- In Person" and "10:10 Group -- Online" join one "10:10 Group"). Names used at several different places (e.g. "Grupo Buena Voluntad") are left ungrouped. The import report (`--dry-run`) lists every inferred group so they can be checked.
+- **Groups are inferred** for meetings with an empty Group column when the same meeting name repeats at no more than one address and one online link. Names are matched whole, so "10:10 Group -- In Person" and "10:10 Group -- Online" are two groups. Meetings with the same name but different Intergroup IDs stay apart, each group named with its ID ("Name (id12345)"). Names used at several different places (e.g. "Grupo Buena Voluntad") are left ungrouped. The import report (`--dry-run`) lists every inferred group so they can be checked.
 - **Locations** are unique by formatted address. When rows disagree, the most common location name and coordinates win, and the most specific region wins ("San Jose > South San Jose" over "San Jose").
 - **Online-only meetings** (location "Online Meeting" or a city-only address like "San Jose, CA, USA") have no location; the approximate city and region stay on the meeting.
 - **Regions** are cleaned ("San Jose>East San Jose", "Los gatos", "Holister", and bare "Willow Glen" → "San Jose > Willow Glen").
@@ -91,7 +94,7 @@ remote builder, so Docker isn't needed locally.
 fly apps create intergroup-db           # name must match `app` in fly.toml
 fly volumes create data --region sjc --size 1 --yes
 fly storage create --public -n intergroup-db-feed   # public Tigris bucket for the feed; sets BUCKET_NAME and AWS_* secrets
-fly storage create -n intergroup-db-backups         # private bucket for backups; copy the keys it prints into the next command
+(cd ~ && fly storage create -n intergroup-db-backups --org personal)  # private backup bucket; copy the keys it prints into the next command
 fly secrets set BACKUP_BUCKET_NAME=intergroup-db-backups BACKUP_ACCESS_KEY_ID=… BACKUP_SECRET_ACCESS_KEY=… \
   RESEND_API_KEY=… EMAIL_FROM="Meeting Database <noreply@aasanjose.org>" OFFICE_EMAIL=… \
   TURNSTILE_SITE_KEY=… TURNSTILE_SECRET_KEY=… AIRTABLE_TOKEN=… AIRTABLE_BASE_ID=…
@@ -102,11 +105,15 @@ fly ssh console -C "npm run user:add -- you@example.org 'Your Name' admin"
 
 - Every secret is optional: without `RESEND_API_KEY`, sign-in links are printed to `fly logs`;
   without the backup keys the app runs without backups (the start script says so in the log).
-- Public browser keys (the Turnstile site key) go in `[build.args]` in `fly.toml`.
+- The Turnstile site key is read when pages are served, so it is set like the other secrets, with no rebuild.
 - The database is continuously backed up by Litestream to the private bucket; a fresh volume is
   restored from it automatically on start.
-- Custom domains: `fly certs add db.aasanjose.org`, point DNS at the app, then change `APP_URL` in
-  `fly.toml`. Point `feed.aasanjose.org` at the feed bucket (Tigris custom domain).
+- The backup bucket is created outside the project folder because Fly allows one bucket per app (the feed
+  bucket). Its keys go in the `BACKUP_*` secrets, never `AWS_*`, which belong to the feed bucket.
+- Custom domains: the app's address will be `database.aasanjose.org`: run `fly certs add database.aasanjose.org`,
+  add a CNAME to `intergroup-db.fly.dev`, and once `fly certs list` shows it verified, change `APP_URL` in `fly.toml`
+  (until then it stays `https://intergroup-db.fly.dev`, so sign-in links keep working). Point `feed.aasanjose.org` at the feed bucket (Tigris
+  custom domain); until then the feed is at https://intergroup-db-feed.fly.storage.tigris.dev/meetings.json.
 
 **After that**, pushes to `main` deploy automatically once the checks pass (`.github/workflows/ci.yml`).
 Deploying needs a `FLY_API_TOKEN` repository secret:
