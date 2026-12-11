@@ -44,6 +44,7 @@ function GroupRow({ row: { group, meetings, contacts, archived } }: { row: Retur
       </td>
       <td className="tabular-nums">{meetings}</td>
       <td className="tabular-nums">{contacts}</td>
+      <td className="font-mono text-sm text-stone-900 tabular-nums">{group.intergroupId ?? <span className="font-sans text-stone-400">—</span>}</td>
       <td className="font-mono text-sm text-stone-900 tabular-nums">{group.areaId ?? <span className="font-sans text-stone-400">—</span>}</td>
     </tr>
   );
@@ -86,10 +87,11 @@ export default async function GroupsPage({ searchParams }: PageProps<"/groups">)
               <th>Name</th>
               <th>Meetings</th>
               <th>Contacts</th>
-              <th>Area record</th>
+              <th>Intergroup ID</th>
+              <th>GSO / Area service number</th>
             </tr>
           </thead>
-          <InfiniteRows key={query} next={first.next} loadMore={loadMore} colSpan={4}>
+          <InfiniteRows key={query} next={first.next} loadMore={loadMore} colSpan={5}>
             {first.rows}
           </InfiniteRows>
         </table>
