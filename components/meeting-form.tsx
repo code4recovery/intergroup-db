@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { keepValues } from "@/components/keep-values";
 import { DAYS } from "@/lib/format";
 import { Field } from "./field";
+import { Panel } from "./panel";
 import type { FormState } from "./form-state";
 import { TypeCheckboxes } from "./type-checkboxes";
 import { AttendanceCheckboxes, type Attendance } from "./attendance-checkboxes";
@@ -73,7 +74,6 @@ export function MeetingForm({
       {state?.error && <p className="alert alert-error">{state.error}</p>}
 
       <section className="card space-y-4">
-        <h2>Meeting</h2>
         <div className="grid gap-4 md:grid-cols-2">
           <Field label="Name" name="name" error={errors.name}>
             <input id="name" name="name" className="input" defaultValue={defaults.name ?? ""} required />
@@ -113,13 +113,11 @@ export function MeetingForm({
         </Field>
       </section>
 
-      <section className="card space-y-3">
-        <h2>Types</h2>
+      <Panel title="Types" bodyClassName="space-y-3 p-5">
         <TypeCheckboxes defaultChecked={defaults.types ?? []} inUse={typesInUse} error={errors.types} />
-      </section>
+      </Panel>
 
-      <section className="card space-y-4">
-        <h2>Where</h2>
+      <Panel title="Where" bodyClassName="space-y-4 p-5">
         <AttendanceCheckboxes value={attendance} onChange={setAttendance} />
 
         {attendance !== "online" && (
@@ -186,10 +184,9 @@ export function MeetingForm({
             </Field>
           </div>
         )}
-      </section>
+      </Panel>
 
-      <section className="card space-y-4">
-        <h2>Public contact &amp; 7th Tradition</h2>
+      <Panel title="Public contact &amp; 7th Tradition" bodyClassName="space-y-4 p-5">
         <p className="text-sm text-stone-600">Published with the meeting. Use group addresses, not personal names.</p>
         <div className="grid gap-4 md:grid-cols-2">
           <Field label="Website" name="website" error={errors.website}>
@@ -208,7 +205,7 @@ export function MeetingForm({
             <input id="square" name="square" className="input" placeholder="$cashtag" defaultValue={defaults.square ?? ""} />
           </Field>
         </div>
-      </section>
+      </Panel>
 
       <div className="flex gap-3">
         <button className="btn btn-primary" disabled={pending}>

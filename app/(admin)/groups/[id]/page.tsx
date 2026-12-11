@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { requireUser } from "@/lib/auth";
 import { db, schema } from "@/lib/db";
 import { dayName, formatDateTime, formatTime } from "@/lib/format";
+import { cleanPhone } from "@/lib/normalize";
 import { GroupForm } from "@/components/group-form";
 import { Panel } from "@/components/panel";
 import { HistoryList } from "@/components/history-list";
@@ -54,13 +55,23 @@ function AreaRecord({ view }: { view: AreaRecordView }) {
   );
 }
 
+/** An envelope, drawn like ExternalLinkIcon. */
+function EmailIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M3 7l9 6 9-6" />
+    </svg>
+  );
+}
+
 function ContactFields({ contact }: { contact?: Contact }) {
   return (
     <div className="grid gap-2 md:grid-cols-3">
       <input name="name" className="input" placeholder="Name" defaultValue={contact?.name ?? ""} required />
       <input name="role" className="input" placeholder="Role (e.g. Intergroup Rep)" defaultValue={contact?.role ?? ""} />
       <input name="email" type="email" className="input" placeholder="Email" defaultValue={contact?.email ?? ""} />
-      <input name="phone" type="tel" className="input" placeholder="Phone" defaultValue={contact?.phone ?? ""} />
+      <input name="phone" type="tel" className="input" placeholder="Phone" defaultValue={cleanPhone(contact?.phone) ?? ""} />
       <label className="flex items-center gap-2 text-xs text-stone-600">
         Term from
         <input name="termStart" type="date" className="input" defaultValue={contact?.termStart ?? ""} />
@@ -88,6 +99,7 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
     .all()
     .sort((a, b) => (a.meeting.day ?? 7) - (b.meeting.day ?? 7) || (a.meeting.time ?? "").localeCompare(b.meeting.time ?? ""));
   const contacts = db.select().from(schema.contacts).where(eq(schema.contacts.groupId, id)).orderBy(schema.contacts.name).all();
+  const emails = [...new Set(contacts.map((c) => c.email).filter((e): e is string => !!e))];
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
@@ -102,13 +114,16 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
 
         <GroupForm key={group.updatedAt} action={saveGroupAction.bind(null, id)} defaults={group} areaMatch={areaMatch(group)} />
 
-        <section className="card p-0">
-          <div className="flex items-center justify-between p-4 pb-2">
-            <h2>Meetings ({meetings.length})</h2>
+        <Panel
+          title="Meetings"
+          count={meetings.length}
+          bodyClassName=""
+          actions={
             <Link href="/meetings/new" className="btn">
               Add meeting
             </Link>
-          </div>
+          }
+        >
           <table className="table">
             <tbody>
               {meetings.map(({ meeting, location }) => (
@@ -126,20 +141,29 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
               ))}
             </tbody>
           </table>
-        </section>
+        </Panel>
 
-        <section id="contacts" className="card space-y-4">
-          <div>
-            <h2>Intergroup contacts</h2>
-            <p className="text-sm text-stone-600">Private. Never published.</p>
-          </div>
+        <Panel
+          id="contacts"
+          title="Group contacts"
+          bodyClassName="space-y-4 p-5"
+          actions={
+            emails.length > 0 && (
+              <a href={`mailto:${emails.join(",")}`} className="btn">
+                <EmailIcon />
+                Email {emails.length === 1 ? "contact" : "contacts"}
+              </a>
+            )
+          }
+        >
+          <p className="text-sm text-stone-600">Private. Never published.</p>
           {contacts.map((contact) => (
             <details key={contact.id} className="rounded-md border border-stone-200 p-3">
               <summary className="cursor-pointer text-sm">
                 <strong>{contact.name}</strong>
                 {contact.role && <span className="text-stone-600"> · {contact.role}</span>}
                 {contact.email && <span className="text-stone-600"> · {contact.email}</span>}
-                {contact.phone && <span className="text-stone-600"> · {contact.phone}</span>}
+                {contact.phone && <span className="text-stone-600"> · {cleanPhone(contact.phone)}</span>}
                 {(contact.termStart || contact.termEnd) && (
                   <span className="text-stone-500">
                     {" "}
@@ -163,7 +187,7 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
             <ContactFields />
             <button className="btn">Add contact</button>
           </form>
-        </section>
+        </Panel>
       </div>
 
       <aside className="space-y-4">

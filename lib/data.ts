@@ -10,6 +10,7 @@ import { LANGUAGE_REQUIRED, MEETING_TYPES, hasLanguage, typesProblem } from "./m
 import {
   clean,
   cleanEmail,
+  cleanPhone,
   cleanNotes,
   cleanUrl,
   readContributionFields,
@@ -64,7 +65,6 @@ export async function saveGroup(id: number | null, form: FormData, userId: numbe
     notes: cleanNotes(form.get("notes")),
     intergroupId: str(form, "intergroupId"),
     areaId: cleanServiceNumber(form.get("areaId")),
-    inferred: false,
   };
   if (!values.name) throw new ValidationError({ name: "Name is required." });
   if (values.areaId === undefined) throw new ValidationError({ areaId: SERVICE_NUMBER_ERROR });
@@ -99,7 +99,7 @@ export function saveContact(id: number | null, groupId: number, form: FormData, 
     name: str(form, "name") ?? "",
     role: str(form, "role"),
     email: cleanEmail(form.get("email")),
-    phone: str(form, "phone"),
+    phone: cleanPhone(form.get("phone")),
     termStart: str(form, "termStart"),
     termEnd: str(form, "termEnd"),
     notes: cleanNotes(form.get("notes")),

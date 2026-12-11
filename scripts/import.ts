@@ -171,6 +171,7 @@ async function main() {
   const normalizeRegion = normalizeRegions(rows);
 
   // ---------- groups: unique by name (case/spacing/punctuation-insensitive)
+  // `inferred` is for the report only: groups made from repeated meeting names rather than the Group column.
   type GroupDraft = { name: string; names: string[]; intergroupId?: string; inferred: boolean; rows: Row[] };
   const groups = new Map<string, GroupDraft>();
   for (const r of rows) {
@@ -322,7 +323,7 @@ async function main() {
   for (const [key, g] of groups) {
     const row = db
       .insert(schema.groups)
-      .values({ name: g.name, intergroupId: g.intergroupId ?? null, inferred: g.inferred })
+      .values({ name: g.name, intergroupId: g.intergroupId ?? null })
       .returning()
       .get();
     groupIds.set(key, row.id);

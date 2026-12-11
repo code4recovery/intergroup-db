@@ -37,8 +37,7 @@ export default async function LocationPage({ params }: PageProps<"/locations/[id
         <h1>{location.name ?? location.formattedAddress}</h1>
         <p className="text-sm text-stone-600">Changes here apply to all {meetings.length} meetings at this location.</p>
         <LocationForm key={location.updatedAt} action={saveLocationAction.bind(null, id)} defaults={location} regions={listRegions()} />
-        <section className="card p-0">
-          <h2 className="p-4 pb-2">Meetings here</h2>
+        <Panel title="Meetings" count={meetings.length} bodyClassName="">
           <table className="table">
             <tbody>
               {meetings.map((m) => (
@@ -54,7 +53,7 @@ export default async function LocationPage({ params }: PageProps<"/locations/[id
               ))}
             </tbody>
           </table>
-        </section>
+        </Panel>
       </div>
       <aside className="h-fit">
         <Panel title="History">

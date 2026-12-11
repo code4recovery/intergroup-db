@@ -7,6 +7,17 @@ export function clean(value: unknown): string | null {
   return s === "" ? null : s;
 }
 
+/**
+ * US phone numbers as "(408) 555-1234", with any extension as " x12". A leading +1 or 1 is dropped.
+ * Anything else (say, a number from another country) is kept as typed.
+ */
+export function cleanPhone(value: unknown): string | null {
+  const s = clean(value);
+  if (!s) return null;
+  const m = s.match(/^(?:\+?1[\s.-]*)?\(?(\d{3})\)?[\s.-]*(\d{3})[\s.-]*(\d{4})(?:\s*(?:x|ext\.?|extension|#)\s*(\d+))?$/i);
+  return m ? `(${m[1]}) ${m[2]}-${m[3]}${m[4] ? ` x${m[4]}` : ""}` : s;
+}
+
 /** Notes that contain no letters or digits (e.g. "`" or "~") are treated as empty. */
 export function cleanNotes(value: unknown): string | null {
   if (value == null) return null;
