@@ -124,7 +124,29 @@ async function loadRows(): Promise<Row[]> {
     if (!res.ok) throw new Error(`Could not download sheet (${res.status}). Is it shared with "anyone with the link"?`);
     text = await res.text();
   }
-  return parse(text, { columns: true, skip_empty_lines: true, bom: true });
+  const rows: Row[] = parse(text, { columns: true, skip_empty_lines: true, bom: true });
+  checkColumns(rows);
+  return rows;
+}
+
+// Columns every import needs. Without them nothing would be imported (and --reset would empty the database).
+const REQUIRED_COLUMNS = ["Day", "Time", "Name", "Group", "Intergroup ID #", "Location", "Formatted Address", "Regions", "Types", "Slug"];
+
+/** Stops the import when the first row isn't the column names, e.g. after the sheet was sorted with its header. */
+function checkColumns(rows: Row[]) {
+  const header = Object.keys(rows[0] ?? {});
+  const missing = REQUIRED_COLUMNS.filter((c) => !header.includes(c));
+  if (!missing.length) return;
+  // Row numbers as the sheet shows them: the first row is row 1, so data row i is row i + 2.
+  const headerAt = rows.findIndex((r) => {
+    const values = Object.values(r);
+    return values.includes("Name") && values.includes("Day");
+  });
+  throw new Error(
+    `The sheet's first row should be its column names, but these are missing: ${missing.join(", ")}.` +
+      (headerAt >= 0 ? ` The column names are on row ${headerAt + 2}: move that row back to the top.` : "") +
+      " Nothing was changed.",
+  );
 }
 
 async function main() {
@@ -167,18 +189,42 @@ async function main() {
     if (variants.length > 1) note("Group names merged", `${variants.map((v) => `"${v}"`).join(" + ")} → "${g.name}"`);
   }
 
-  // Infer groups for rows without one, from repeated meeting names that share one place.
-  const stripFormat = (name: string) =>
-    name.replace(/\s*(?:[-–—]+|\(|\[)\s*(?:in[- ]person|online|zoom|hybrid)\s*[)\]]?\s*$/i, "").trim();
+  // Infer groups for rows without one, from repeated meeting names that share one place. Names are
+  // matched whole: "10:10 Group -- In Person" and "10:10 Group -- Online" are different meetings.
   const groupless = rows.filter((r) => !clean(r["Group"]));
   const clusters = new Map<string, Row[]>();
   for (const r of groupless) {
-    const key = groupKey(stripFormat(clean(r["Name"])!));
+    const key = groupKey(clean(r["Name"])!);
     clusters.set(key, [...(clusters.get(key) ?? []), r]);
   }
-  const inferredFor = new Map<Row, string>();
+  // Meetings the sheet gives different Intergroup IDs are different groups, even with the same name:
+  // split those clusters by ID, each named "<name> (<id>)". Meetings without an ID in a split cluster stay ungrouped.
+  const candidates: { key: string; displayName: string; members: Row[] }[] = [];
   for (const [key, members] of clusters) {
-    const displayName = mostCommon(members.map((r) => stripFormat(clean(r["Name"])!)))!;
+    const displayName = mostCommon(members.map((r) => clean(r["Name"])!))!;
+    const byId = new Map<string, Row[]>();
+    for (const r of members) {
+      const id = clean(r["Intergroup ID #"]);
+      if (id) byId.set(id, [...(byId.get(id) ?? []), r]);
+    }
+    if (byId.size < 2) {
+      candidates.push({ key, displayName, members });
+      continue;
+    }
+    const unassigned = members.length - [...byId.values()].flat().length;
+    note(
+      "Groups split by Intergroup ID",
+      `"${displayName}": ${[...byId.keys()].join(", ")}` +
+        (unassigned ? ` (${unassigned} meetings without an ID left ungrouped)` : ""),
+    );
+    for (const [id, idMembers] of byId) {
+      const name = `${displayName} (${id})`;
+      candidates.push({ key: groupKey(name), displayName: name, members: idMembers });
+    }
+  }
+
+  const inferredFor = new Map<Row, string>();
+  for (const { key, displayName, members } of candidates) {
     if (groups.has(key)) {
       members.forEach((r) => inferredFor.set(r, key));
       note("Groups inferred", `${members.length} meetings named "${displayName}" → existing group "${groups.get(key)!.name}"`);

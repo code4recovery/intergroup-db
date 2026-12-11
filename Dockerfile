@@ -11,6 +11,9 @@ RUN npm run build && npm prune --omit=dev
 FROM node:22-slim
 WORKDIR /app
 ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 DATABASE_PATH=/data/app.db
+# Litestream verifies the backup bucket's HTTPS certificate against the system CA store, which the slim
+# image lacks (Node bundles its own, so the feed upload works without it).
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
 # Litestream for continuous SQLite backups (matches the build machine's architecture).
 ARG TARGETARCH=amd64
 ADD https://github.com/benbjohnson/litestream/releases/download/v0.3.13/litestream-v0.3.13-linux-${TARGETARCH}.tar.gz /tmp/litestream.tar.gz
