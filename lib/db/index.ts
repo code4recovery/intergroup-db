@@ -14,7 +14,16 @@ function open() {
   sqlite.pragma("busy_timeout = 5000");
   sqlite.pragma("foreign_keys = ON");
   const db = drizzle(sqlite, { schema });
-  migrate(db, { migrationsFolder: path.join(process.cwd(), "drizzle") });
+  const migrationsFolder = path.join(process.cwd(), "drizzle");
+  try {
+    migrate(db, { migrationsFolder });
+  } catch {
+    // Several processes can open a new database at once (`next build` collects page data in parallel
+    // workers). Drizzle checks which migrations are applied before it takes the write lock, so a process
+    // can lose the race and fail on "table already exists" once the winner commits. Running again sees
+    // the winner's migrations and has nothing left to apply; a real migration error fails again here.
+    migrate(db, { migrationsFolder });
+  }
   return db;
 }
 
