@@ -50,6 +50,13 @@
       "when": 1796884188916,
       "tag": "0006_users_deleted_at",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797023388991,
+      "tag": "0007_groups_drop_inferred",
+      "breakpoints": true
     }
   ]
 }

@@ -1,7 +1,8 @@
-import { and, desc, eq, isNotNull, ne, or, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, ne, or, type SQL } from "drizzle-orm";
 import Link from "next/link";
 import { db, schema } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
+import { listRegions } from "@/lib/regions";
 
 const ENTITY_PATHS: Record<string, string> = {
   meeting: "/meetings",
@@ -9,6 +10,58 @@ const ENTITY_PATHS: Record<string, string> = {
   location: "/locations",
   request: "/requests",
 };
+
+type Diff = Record<string, [unknown, unknown]> | null;
+
+/** Fields that hold another record's id, shown by name (linked when the record has a page). */
+const REFERENCES = {
+  groupId: { label: "group", path: "/groups" },
+  locationId: { label: "location", path: "/locations" },
+  regionId: { label: "region", path: null },
+} as const;
+type ReferenceField = keyof typeof REFERENCES;
+const isReference = (field: string): field is ReferenceField => field in REFERENCES;
+
+/** Names for the ids these changes refer to, by field. */
+function referenceNames(diffs: Diff[]) {
+  const ids = (field: ReferenceField) => {
+    const out = new Set<number>();
+    for (const d of diffs) for (const v of d?.[field] ?? []) if (typeof v === "number") out.add(v);
+    return [...out];
+  };
+  const groupIds = ids("groupId");
+  const locationIds = ids("locationId");
+  const groups = groupIds.length
+    ? db.select({ id: schema.groups.id, name: schema.groups.name }).from(schema.groups).where(inArray(schema.groups.id, groupIds)).all()
+    : [];
+  const locations = locationIds.length
+    ? db
+        .select({ id: schema.locations.id, name: schema.locations.name, address: schema.locations.formattedAddress })
+        .from(schema.locations)
+        .where(inArray(schema.locations.id, locationIds))
+        .all()
+    : [];
+  return {
+    groupId: new Map(groups.map((g) => [g.id, g.name])),
+    locationId: new Map(locations.map((l) => [l.id, l.name ?? l.address])),
+    regionId: ids("regionId").length ? new Map(listRegions().map((r) => [r.id, r.label])) : new Map<number, string>(),
+  } satisfies Record<ReferenceField, Map<number, string>>;
+}
+
+/** An id as the record's name, linking to its page; a deleted record shows its number. */
+function ReferenceValue({ field, id, names }: { field: ReferenceField; id: unknown; names: Map<number, string> }) {
+  if (typeof id !== "number") return show(id);
+  const { label, path } = REFERENCES[field];
+  const name = names.get(id);
+  if (!name) return <>{label} #{id}</>;
+  return path ? (
+    <Link className="link" href={`${path}/${id}`}>
+      {name}
+    </Link>
+  ) : (
+    <>{name}</>
+  );
+}
 
 function show(value: unknown) {
   if (value == null || value === "") return <span className="text-stone-400">empty</span>;
@@ -47,6 +100,9 @@ export function HistoryList({
     .all();
 
   if (!rows.length) return <p className="text-sm text-stone-500">No changes yet.</p>;
+  const names = referenceNames(rows.map((r) => r.change.diff));
+  const value = (field: string, v: unknown) =>
+    isReference(field) ? <ReferenceValue field={field} id={v} names={names[field]} /> : show(v);
   return (
     <ul className="divide-y divide-stone-100 text-sm">
       {rows.map(({ change, user }) => (
@@ -75,14 +131,14 @@ export function HistoryList({
             <dl className="mt-1 grid grid-cols-[max-content_1fr] gap-x-3 gap-y-0.5 text-xs">
               {Object.entries(change.diff).map(([field, [before, after]]) => (
                 <div key={field} className="contents">
-                  <dt className="text-stone-500">{field}</dt>
+                  <dt className="text-stone-500">{isReference(field) ? REFERENCES[field].label : field}</dt>
                   <dd>
                     {change.action !== "create" && (
                       <>
-                        <span className="text-red-700 line-through">{show(before)}</span> →{" "}
+                        <span className="text-red-700 line-through">{value(field, before)}</span> →{" "}
                       </>
                     )}
-                    <span className="text-green-800">{show(after)}</span>
+                    <span className="text-green-800">{value(field, after)}</span>
                   </dd>
                 </div>
               ))}

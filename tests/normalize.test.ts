@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkCashtag, checkPaypal, checkVenmo, checkWebsite, clean, cleanEmail, cleanNotes, cleanServiceNumber, cleanUrl, cleanVenmo, durationMinutes, endTimeFrom, groupKey, isApproximateAddress, parseDay, parseTime, readEndTime, slugify } from "@/lib/normalize";
+import { checkCashtag, checkPaypal, checkVenmo, checkWebsite, clean, cleanEmail, cleanNotes, cleanPhone, cleanServiceNumber, cleanUrl, cleanVenmo, durationMinutes, endTimeFrom, groupKey, isApproximateAddress, parseDay, parseTime, readEndTime, slugify } from "@/lib/normalize";
 import { dayName, formatDateTime, formatTime, localToUtc, utcToLocal } from "@/lib/format";
 
 describe("clean", () => {
@@ -10,6 +10,23 @@ describe("clean", () => {
     expect(clean("   ")).toBeNull();
     expect(clean(null)).toBeNull();
     expect(clean(undefined)).toBeNull();
+  });
+});
+
+describe("cleanPhone", () => {
+  it("formats US numbers one way", () => {
+    for (const v of ["408-243-2132", "(408) 243-2132", "408.243.2132", "4082432132", "+1 408 243 2132", "1-408-243-2132", " (408)243-2132 "]) {
+      expect(cleanPhone(v)).toBe("(408) 243-2132");
+    }
+  });
+  it("keeps an extension", () => {
+    expect(cleanPhone("408-243-2132 ext. 12")).toBe("(408) 243-2132 x12");
+    expect(cleanPhone("408 243 2132 x7")).toBe("(408) 243-2132 x7");
+  });
+  it("keeps anything else as typed, and empty as null", () => {
+    expect(cleanPhone("+44 20 7946 0958")).toBe("+44 20 7946 0958");
+    expect(cleanPhone("555-1234")).toBe("555-1234");
+    expect(cleanPhone("  ")).toBeNull();
   });
 });
 

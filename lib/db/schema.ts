@@ -61,7 +61,6 @@ export const groups = sqliteTable("groups", {
   areaId: text("area_id"), // GSO / Area database service number, used to link Airtable records
   areaRecord: text("area_record", { mode: "json" }).$type<Record<string, unknown>>(),
   areaSyncedAt: text("area_synced_at"),
-  inferred: integer("inferred", { mode: "boolean" }).notNull().default(false),
   archivedAt: text("archived_at"),
   ...timestamps,
 });

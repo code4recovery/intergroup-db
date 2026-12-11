@@ -164,6 +164,13 @@ body {
   .table tbody tr:last-child td {
     @apply border-b-0;
   }
+  /* In a card, a table's outer cells line up with the card's heading and padding. */
+  .card .table :is(th, td):first-child {
+    @apply pl-5;
+  }
+  .card .table :is(th, td):last-child {
+    @apply pr-5;
+  }
   /* A row whose main link has .row-link is clickable anywhere: the link's ::after covers the row. */
   .table tbody tr:has(.row-link) {
     @apply relative cursor-pointer hover:bg-stone-50 dark:hover:bg-stone-200;
