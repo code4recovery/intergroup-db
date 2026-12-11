@@ -75,6 +75,11 @@ export function feedbackUrl(slug: string) {
   return appUrl(`/submit?slug=${encodeURIComponent(slug)}`);
 }
 
+/** The live feed as a printable PDF meeting list, from Code for Recovery's PDF service. */
+export function pdfUrl() {
+  return `https://pdf.code4recovery.org/?json=${encodeURIComponent(appUrl("/meetings.json"))}`;
+}
+
 /** The meeting's page in the TSML UI demo (/demo), which links meetings as #/slug. */
 export function demoMeetingUrl(slug: string) {
   return `/demo#/${encodeURIComponent(slug)}`;
