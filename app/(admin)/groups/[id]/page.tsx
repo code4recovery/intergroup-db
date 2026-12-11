@@ -193,6 +193,7 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
       <aside className="space-y-4">
         <Panel
           title="Area record"
+          compact
           className="text-sm"
           footer={group.areaRecord && group.areaSyncedAt ? `Synced ${formatDateTime(group.areaSyncedAt)}` : undefined}
         >
@@ -204,7 +205,7 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
             </p>
           )}
         </Panel>
-        <Panel title="History">
+        <Panel title="History" compact>
           <HistoryList entityType="group" entityId={id} />
         </Panel>
       </aside>

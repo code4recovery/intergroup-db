@@ -58,7 +58,7 @@ export default async function MeetingPage({ params, searchParams }: PageProps<"/
             <span className="sr-only">(opens in a new window)</span>
           </a>
         )}
-        <Panel title="Meta" className="text-sm" footer={`Last updated ${formatDateTime(meeting.updatedAt)}`}>
+        <Panel title="Meta" compact className="text-sm" footer={`Last updated ${formatDateTime(meeting.updatedAt)}`}>
           <div className="space-y-2">
             {group && (
               <p>
@@ -81,7 +81,7 @@ export default async function MeetingPage({ params, searchParams }: PageProps<"/
             </form>
           </div>
         </Panel>
-        <Panel title="History">
+        <Panel title="History" compact>
           <HistoryList entityType="meeting" entityId={id} />
         </Panel>
       </aside>

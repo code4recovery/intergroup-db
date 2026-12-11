@@ -56,7 +56,7 @@ export default async function LocationPage({ params }: PageProps<"/locations/[id
         </Panel>
       </div>
       <aside className="h-fit">
-        <Panel title="History">
+        <Panel title="History" compact>
           <HistoryList entityType="location" entityId={id} />
         </Panel>
       </aside>
