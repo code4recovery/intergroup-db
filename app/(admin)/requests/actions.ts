@@ -27,7 +27,8 @@ export async function approveAction(id: number) {
   try {
     await approveRequest(pending(id), user.id);
   } catch (e) {
-    // The request needs a new location and something it needs is missing: fix it with Edit, then approve.
+    // The meeting has no group, or the request needs a new location and something it needs is missing:
+    // fix it with Edit, then approve.
     if (e instanceof ValidationError) redirect(`/requests/${id}?missing=${Object.keys(e.fields).join(",")}`);
     throw e;
   }
@@ -44,7 +45,7 @@ export async function approveWithEditsAction(id: number, _prev: FormState, form:
   const user = await requireUser();
   const request = pending(id);
   try {
-    const meetingId = await saveMeeting(request.meetingId, readMeetingForm(form, user.id, request.meetingId), user.id, id);
+    const meetingId = await saveMeeting(request.meetingId, readMeetingForm(form, user.id, request.meetingId, { requireGroup: true }), user.id, id);
     markApprovedAfterEdit(request, meetingId, user.id);
   } catch (e) {
     if (e instanceof ValidationError) return { error: "Please fix the highlighted fields.", fields: e.fields };

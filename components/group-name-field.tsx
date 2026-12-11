@@ -9,7 +9,17 @@ const MAX_RESULTS = 8;
  * The meeting's group: type to search the saved groups (any word of the name, so "satu" finds
  * "Saturday Nite Live") and pick one, or type a new group's name.
  */
-export function GroupNameField({ groups, defaultValue }: { groups: string[]; defaultValue: string }) {
+export function GroupNameField({
+  groups,
+  defaultValue,
+  required = false,
+  error,
+}: {
+  groups: string[];
+  defaultValue: string;
+  required?: boolean;
+  error?: string;
+}) {
   const id = "groupName";
   const listId = useId();
   const [value, setValue] = useState(defaultValue);
@@ -43,6 +53,8 @@ export function GroupNameField({ groups, defaultValue }: { groups: string[]; def
           className="input"
           value={value}
           autoComplete="off"
+          required={required}
+          aria-invalid={error ? true : undefined}
           role="combobox"
           aria-autocomplete="list"
           aria-expanded={showing}
@@ -101,9 +113,15 @@ export function GroupNameField({ groups, defaultValue }: { groups: string[]; def
           </ul>
         )}
       </div>
-      <p className="hint" id={`${id}-note`}>
-        Pick an existing group or type a new name.
-      </p>
+      {error ? (
+        <p className="error" id={`${id}-note`}>
+          {error}
+        </p>
+      ) : (
+        <p className="hint" id={`${id}-note`}>
+          Pick an existing group or type a new name.
+        </p>
+      )}
     </div>
   );
 }

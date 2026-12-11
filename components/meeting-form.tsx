@@ -44,6 +44,7 @@ export function MeetingForm({
   regions,
   typesInUse,
   submitLabel = "Save meeting",
+  groupRequired = false,
 }: {
   action: (prev: FormState, form: FormData) => Promise<FormState>;
   defaults?: MeetingDefaults;
@@ -53,6 +54,8 @@ export function MeetingForm({
   /** Type codes at least one meeting uses; others hide behind "Show all". */
   typesInUse: string[];
   submitLabel?: string;
+  /** Approving a request needs a group, which gets the person who sent it as a contact. */
+  groupRequired?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, undefined);
   const errors = state?.fields ?? {};
@@ -75,7 +78,7 @@ export function MeetingForm({
           <Field label="Name" name="name" error={errors.name}>
             <input id="name" name="name" className="input" defaultValue={defaults.name ?? ""} required />
           </Field>
-          <GroupNameField groups={groups} defaultValue={defaults.groupName ?? ""} />
+          <GroupNameField groups={groups} defaultValue={defaults.groupName ?? ""} required={groupRequired} error={errors.groupName} />
         </div>
         <div className="grid gap-4 md:grid-cols-3">
           <Field label="Day" name="day">

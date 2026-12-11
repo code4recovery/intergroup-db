@@ -295,8 +295,17 @@ export async function resolveAddress(address: string, name: string | null, userI
 export type MeetingInput = Omit<typeof schema.meetings.$inferInsert, "id" | "createdAt" | "updatedAt" | "archivedAt">;
 
 /** Reads the meeting form. Location may be an existing id or a new location (fields prefixed "loc_"). */
-export function readMeetingForm(form: FormData, userId: number | null, meetingId: number | null = null) {
+/** Approving a request needs a group: the person who sent it is added as one of its contacts. */
+export const GROUP_REQUIRED = "Pick a group, or type a new group's name. The person who sent the request is added as its contact.";
+
+export function readMeetingForm(
+  form: FormData,
+  userId: number | null,
+  meetingId: number | null = null,
+  { requireGroup = false }: { requireGroup?: boolean } = {},
+) {
   const errors: Record<string, string> = {};
+  if (requireGroup && !str(form, "groupName")) errors.groupName = GROUP_REQUIRED;
   const name = str(form, "name");
   if (!name) errors.name = "Name is required.";
   const dayValue = str(form, "day");

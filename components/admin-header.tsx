@@ -4,8 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { DatabaseIcon } from "./database-icon";
+import { ExternalLinkIcon } from "./external-link-icon";
 
-export type NavItem = { href: string; label: string; badge?: ReactNode };
+/** `external` links open another site in a new window, marked with the external link icon. */
+export type NavItem = { href: string; label: string; badge?: ReactNode; external?: boolean };
 
 const base = "flex items-center rounded-md px-3 py-1.5 text-sm whitespace-nowrap";
 const active = "bg-stone-100 font-semibold text-stone-900 dark:bg-stone-200";
@@ -22,6 +24,15 @@ export function AdminHeader({ nav, account }: { nav: NavItem[]; account: ReactNo
 
   const links = (onClick?: () => void) =>
     nav.map((item) => {
+      if (item.external) {
+        return (
+          <a key={item.href} href={item.href} target="_blank" rel="noopener noreferrer" onClick={onClick} className={`${base} ${inactive} gap-1.5`}>
+            {item.label}
+            <ExternalLinkIcon />
+            <span className="sr-only">(opens in a new window)</span>
+          </a>
+        );
+      }
       const current = isActive(pathname, item.href);
       return (
         <Link

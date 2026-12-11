@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { eq, sql } from "drizzle-orm";
 import { getUser } from "@/lib/auth";
+import { pdfUrl } from "@/lib/format";
 import { db, schema } from "@/lib/db";
 import { AccountMenu } from "@/components/account-menu";
 import { AdminHeader } from "@/components/admin-header";
@@ -38,6 +39,7 @@ export default function AdminLayout({ children }: LayoutProps<"/">) {
       ),
     },
     { href: "/history", label: "History" },
+    { href: pdfUrl(), label: "PDF", external: true },
   ];
   return (
     <>

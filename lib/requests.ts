@@ -2,8 +2,8 @@ import "server-only";
 import { eq } from "drizzle-orm";
 import { db, schema } from "./db";
 import type { RequestData } from "./db/schema";
-import { ensureGroup, resolveAddress, saveMeeting, setMeetingArchived, type MeetingInput } from "./data";
-import { logChange } from "./history";
+import { GROUP_REQUIRED, ValidationError, ensureGroup, resolveAddress, saveMeeting, setMeetingArchived, type MeetingInput } from "./data";
+import { diff, logChange } from "./history";
 import { nowSql, dayName, formatTime } from "./format";
 import { slugify } from "./normalize";
 import { typeLabel, withDefaultLanguage } from "./meeting-types";
@@ -120,8 +120,40 @@ function markReviewed(request: Request, status: "approved" | "declined", userId:
   logChange({ userId, entityType: "request", entityId: request.id, action: status === "approved" ? "approve" : "decline" });
 }
 
+/**
+ * Adds the person who sent an approved request as a contact of the meeting's group, so the office can
+ * reach them later. Approving requires a group (see `needsGroup`). Skipped for close requests, and
+ * when the group already has a contact with that email.
+ */
+export function addSubmitterAsContact(request: Request, meetingId: number, userId: number) {
+  const email = request.submitterEmail;
+  if (request.kind === "close" || !email) return;
+  const meeting = db.select().from(schema.meetings).where(eq(schema.meetings.id, meetingId)).get();
+
+  const groupId = meeting?.groupId;
+  if (!groupId) return;
+
+  const known = db
+    .select({ email: schema.contacts.email })
+    .from(schema.contacts)
+    .where(eq(schema.contacts.groupId, groupId))
+    .all()
+    .some((c) => c.email?.toLowerCase() === email.toLowerCase());
+  if (known) return;
+
+  const values = { groupId, name: request.submitterName ?? email, email, notes: `Sent request #${request.id}.` };
+  const contact = db.insert(schema.contacts).values(values).returning().get();
+  logChange({ userId, entityType: "contact", entityId: contact.id, action: "create", diff: diff(null, values), requestId: request.id });
+}
+
+/** Whether approving needs a group first: the request names none and the meeting has none. */
+export function needsGroup(request: Request) {
+  return request.kind !== "close" && !mergedRequestData(request).groupName?.trim();
+}
+
 /** Applies a request as submitted. Returns the meeting id. */
 export async function approveRequest(request: Request, userId: number) {
+  if (needsGroup(request)) throw new ValidationError({ groupName: GROUP_REQUIRED });
   let meetingId = request.meetingId;
   if (request.kind === "close") {
     if (meetingId) await setMeetingArchived(meetingId, true, userId, request.id);
@@ -131,6 +163,7 @@ export async function approveRequest(request: Request, userId: number) {
     meetingId = await saveMeeting(current?.id ?? null, { input: await toMeetingInput(data, current, userId) }, userId, request.id);
   }
   markReviewed(request, "approved", userId);
+  if (meetingId) addSubmitterAsContact(request, meetingId, userId);
   if (!request.meetingId && meetingId) {
     db.update(schema.requests).set({ meetingId }).where(eq(schema.requests.id, request.id)).run();
   }
@@ -143,5 +176,6 @@ export function declineRequest(request: Request, userId: number, note: string | 
 
 export function markApprovedAfterEdit(request: Request, meetingId: number, userId: number) {
   markReviewed(request, "approved", userId, "Approved with edits");
+  addSubmitterAsContact(request, meetingId, userId);
   if (!request.meetingId) db.update(schema.requests).set({ meetingId }).where(eq(schema.requests.id, request.id)).run();
 }
