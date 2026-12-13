@@ -45,9 +45,9 @@ function LocationRow({ row: { location, meetings, region, archived } }: { row: R
         {location.latitude == null && <span className="badge ml-2 bg-amber-100 text-amber-900">no pin</span>}
         {archived && <span className="badge ml-2">Archived</span>}
       </td>
+      <td className="text-center tabular-nums">{meetings}</td>
       <td className="text-stone-600">{location.formattedAddress}</td>
       <td className="text-stone-600">{region ?? "—"}</td>
-      <td className="tabular-nums">{meetings}</td>
     </tr>
   );
 }
@@ -87,9 +87,9 @@ export default async function LocationsPage({ searchParams }: PageProps<"/locati
           <thead>
             <tr>
               <th>Name</th>
+              <th className="text-center">Meetings</th>
               <th>Address</th>
               <th>Region</th>
-              <th>Meetings</th>
             </tr>
           </thead>
           <InfiniteRows key={query} next={first.next} loadMore={loadMore} colSpan={4}>
