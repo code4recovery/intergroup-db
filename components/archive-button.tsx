@@ -24,19 +24,24 @@ const icons = {
 
 /**
  * Archive (or delete) button for a form: the first click asks "Are you sure?" (in red), the second submits.
- * Clicking anywhere else, moving focus away, or pressing Escape cancels.
+ * Clicking anywhere else, moving focus away, or pressing Escape cancels. Pass `formAction` when the
+ * form's own action is something else (such as Save).
  */
 export function ArchiveButton({
   label = "Archive meeting",
   pendingLabel = "Archiving…",
   icon = "archive",
+  formAction,
 }: {
   label?: string;
   pendingLabel?: string;
   icon?: keyof typeof icons;
+  formAction?: (formData: FormData) => void | Promise<void>;
 }) {
   const [confirming, setConfirming] = useState(false);
-  const { pending } = useFormStatus();
+  const { pending: formPending } = useFormStatus();
+  // With its own formAction the form has another submit button, so a pending form may not be ours.
+  const pending = formPending && !formAction;
   const button = useRef<HTMLButtonElement>(null);
 
   // Safari doesn't focus a clicked button, so blur alone can't tell us about clicks elsewhere.
@@ -51,7 +56,8 @@ export function ArchiveButton({
     <button
       ref={button}
       className={confirming ? "btn border-danger bg-danger text-white hover:border-danger-hover hover:bg-danger-hover dark:hover:bg-danger-hover" : "btn"}
-      disabled={pending}
+      disabled={formPending}
+      formAction={formAction}
       onClick={(e) => {
         if (!confirming) {
           e.preventDefault();

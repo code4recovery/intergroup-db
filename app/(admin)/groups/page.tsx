@@ -14,11 +14,34 @@ export const instant = false;
 
 export const metadata: Metadata = { title: "Groups" };
 
+/** Area record columns the search looks in, besides the group's name and IDs. */
+const AREA_SEARCH_FIELDS = [
+  "Group Name",
+  "FNV",
+  "Group Location",
+  "Group Address",
+  "Group City",
+  "Group Zip",
+  "District",
+  "Sub District",
+];
+
+/** What a group's search matches against, lowercased. */
+function searchText(group: typeof schema.groups.$inferSelect) {
+  const area = group.areaRecord ?? {};
+  return [group.name, group.intergroupId, group.areaId, ...AREA_SEARCH_FIELDS.map((key) => area[key])]
+    .filter((value) => typeof value === "string" || typeof value === "number")
+    .join(" ")
+    .toLowerCase();
+}
+
 /**
- * Groups whose name contains `query`, with meeting and contact counts. A group is archived when it
- * has meetings and all of them are archived; without a search those are left out.
+ * Groups where every word of `query` appears in the name, IDs or Area record (FNV, address, city,
+ * ZIP...), with meeting and contact counts. A group is archived when it has meetings and all of them
+ * are archived; without a search those are left out.
  */
 function findGroups(query: string) {
+  const words = query.split(/\s+/).filter(Boolean);
   return db
     .select({
       group: schema.groups,
@@ -30,7 +53,11 @@ function findGroups(query: string) {
     .orderBy(schema.groups.name)
     .all()
     .map((row) => ({ ...row, archived: isArchived(row.allMeetings, row.meetings) }))
-    .filter((g) => (query ? g.group.name.toLowerCase().includes(query) : !g.archived));
+    .filter((g) => {
+      if (!words.length) return !g.archived;
+      const text = searchText(g.group);
+      return words.every((word) => text.includes(word));
+    });
 }
 
 function GroupRow({ row: { group, meetings, contacts, archived } }: { row: ReturnType<typeof findGroups>[number] }) {
@@ -42,10 +69,10 @@ function GroupRow({ row: { group, meetings, contacts, archived } }: { row: Retur
         </Link>
         {archived && <span className="badge ml-2">Archived</span>}
       </td>
-      <td className="tabular-nums">{meetings}</td>
-      <td className="tabular-nums">{contacts}</td>
-      <td className="font-mono text-sm text-stone-900 tabular-nums">{group.intergroupId ?? <span className="font-sans text-stone-400">—</span>}</td>
-      <td className="font-mono text-sm text-stone-900 tabular-nums">{group.areaId ?? <span className="font-sans text-stone-400">—</span>}</td>
+      <td className="text-center tabular-nums">{meetings}</td>
+      <td className="text-center tabular-nums">{contacts}</td>
+      <td className="text-center font-mono text-sm text-stone-900 tabular-nums">{group.intergroupId ?? <span className="font-sans text-stone-400">—</span>}</td>
+      <td className="text-center font-mono text-sm text-stone-900 tabular-nums">{group.areaId ?? <span className="font-sans text-stone-400">—</span>}</td>
     </tr>
   );
 }
@@ -78,17 +105,17 @@ export default async function GroupsPage({ searchParams }: PageProps<"/groups">)
       </div>
       {/* Keyed by the search so the box resets when the URL changes (e.g. clicking Groups in the menu). */}
       <AutoSubmitForm key={search} action="/groups" className="max-w-sm">
-        <SearchInput defaultValue={search} placeholder="Search groups" label="Search" />
+        <SearchInput defaultValue={search} placeholder="Search name, ID, FNV, address or city" label="Search" />
       </AutoSubmitForm>
       <div className="card overflow-x-auto p-0">
         <table className="table">
           <thead>
             <tr>
               <th>Name</th>
-              <th>Meetings</th>
-              <th>Contacts</th>
-              <th>Intergroup ID</th>
-              <th>GSO / Area service number</th>
+              <th className="text-center">Meetings</th>
+              <th className="text-center">Contacts</th>
+              <th className="text-center">Intergroup ID</th>
+              <th className="text-center">GSO / Area service number</th>
             </tr>
           </thead>
           <InfiniteRows key={query} next={first.next} loadMore={loadMore} colSpan={5}>

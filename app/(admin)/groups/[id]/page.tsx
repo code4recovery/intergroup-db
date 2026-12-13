@@ -8,6 +8,7 @@ import { dayName, formatDateTime, formatTime } from "@/lib/format";
 import { cleanPhone } from "@/lib/normalize";
 import { GroupForm } from "@/components/group-form";
 import { Panel } from "@/components/panel";
+import { ArchiveButton } from "@/components/archive-button";
 import { HistoryList } from "@/components/history-list";
 import { deleteContactAction, saveContactAction, saveGroupAction } from "../actions";
 import type { Contact } from "@/lib/data";
@@ -173,11 +174,9 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
               </summary>
               <form action={saveContactAction.bind(null, id, contact.id)} className="mt-3 space-y-2">
                 <ContactFields contact={contact} />
-                <div className="flex gap-2">
+                <div className="flex justify-between gap-2">
                   <button className="btn btn-primary">Save contact</button>
-                  <button formAction={deleteContactAction.bind(null, id, contact.id)} className="btn btn-danger">
-                    Remove
-                  </button>
+                  <ArchiveButton label="Remove" pendingLabel="Removing…" icon="delete" formAction={deleteContactAction.bind(null, id, contact.id)} />
                 </div>
               </form>
             </details>
