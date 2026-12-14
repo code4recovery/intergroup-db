@@ -110,10 +110,9 @@ fly ssh console -C "npm run user:add -- you@example.org 'Your Name' admin"
   restored from it automatically on start.
 - The backup bucket is created outside the project folder because Fly allows one bucket per app (the feed
   bucket). Its keys go in the `BACKUP_*` secrets, never `AWS_*`, which belong to the feed bucket.
-- Custom domains: the app's address will be `database.aasanjose.org`: run `fly certs add database.aasanjose.org`,
-  add a CNAME to `intergroup-db.fly.dev`, and once `fly certs list` shows it verified, change `APP_URL` in `fly.toml`
-  (until then it stays `https://intergroup-db.fly.dev`, so sign-in links keep working). Point `feed.aasanjose.org` at the feed bucket (Tigris
-  custom domain); until then the feed is at https://intergroup-db-feed.fly.storage.tigris.dev/meetings.json.
+- Custom domains: the app is at https://database.aasanjose.org (`fly certs add database.aasanjose.org`, a CNAME to
+  `intergroup-db.fly.dev`, and `APP_URL` in `fly.toml`). The feed is at https://feed.aasanjose.org/meetings.json: a CNAME
+  to `intergroup-db-feed.t3.tigrisbucket.io` and `fly storage update intergroup-db-feed --custom-domain feed.aasanjose.org`.
 
 **After that**, pushes to `main` deploy automatically once the checks pass (`.github/workflows/ci.yml`).
 Deploying needs a `FLY_API_TOKEN` repository secret:

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { eq } from "drizzle-orm";
 import { requireUser } from "@/lib/auth";
 import { db, schema } from "@/lib/db";
-import { dayName, formatTime } from "@/lib/format";
+import { DAYS, dayName, formatTime } from "@/lib/format";
 import { MEETING_TYPES } from "@/lib/meeting-types";
 import { listRegions } from "@/lib/regions";
 import { AutoSubmitForm } from "@/components/auto-submit-form";
@@ -19,14 +19,41 @@ export const metadata: Metadata = { title: "Meetings" };
 
 type SearchParams = Awaited<PageProps<"/meetings">["searchParams"]>;
 
+/** Day names and their short forms, by day number: a search word that names a day matches only that day's meetings. */
+const DAY_WORDS: Record<string, number> = Object.fromEntries(
+  DAYS.flatMap((day, i) => {
+    const name = day.toLowerCase();
+    const short = name.slice(0, 3);
+    const extra = { tue: ["tues"], thu: ["thur", "thurs"] }[short] ?? [];
+    return [name, short, ...extra].map((word) => [word, i]);
+  }),
+);
+
+/** Times of day a search can name, by start time ("HH:MM", 24h): each word matches only these meetings. */
+const TIMES_OF_DAY: Record<string, (time: string) => boolean> = {
+  morning: (t) => t < "12:00",
+  noon: (t) => t === "12:00",
+  afternoon: (t) => t > "12:00" && t < "16:00",
+  evening: (t) => t >= "16:00" && t < "19:00",
+  night: (t) => t >= "19:00",
+};
+
 /**
  * All meetings, and those to list, in day/time/name order: without a search, the ones that aren't
  * archived; with one, every match, archived or not. Besides the name, location, address and group
  * (with its service number and intergroup ID), the search knows each meeting's day, time, region (and the regions it's in), type names and
  * "online". Words of type names match whole words only, so "men" finds Men meetings but not "Mental".
+ * Day names ("monday", "mon") match the meeting's day only, not words in its name or notes; several
+ * days match any of them. "morning", "noon", "afternoon", "evening" and "night" match by start time only.
  */
 function findMeetings(params: SearchParams) {
-  const q = typeof params.q === "string" ? params.q : "";
+  const query = typeof params.q === "string" ? params.q : "";
+  const timeWords = searchWords(query).filter((word) => word in TIMES_OF_DAY);
+  const days = new Set(searchWords(query).flatMap((word) => (word in DAY_WORDS ? [DAY_WORDS[word]] : [])));
+  // The rest of the query is matched as text.
+  const q = searchWords(query)
+    .filter((word) => !(word in TIMES_OF_DAY) && !(word in DAY_WORDS))
+    .join(" ");
   const regionPathById = new Map(listRegions().map((r) => [r.id, r.path]));
   // Words of type names ("men", "open", "speaker"…) match whole words only.
   const typeWords = new Set(Object.values(MEETING_TYPES).flatMap(searchWords));
@@ -40,7 +67,9 @@ function findMeetings(params: SearchParams) {
 
   const rows = all
     .filter(({ meeting, location, group: g }) => {
-      if (!searchWords(q).length) return !meeting.archivedAt;
+      if (!searchWords(query).length) return !meeting.archivedAt;
+      if (days.size && (meeting.day == null || !days.has(meeting.day))) return false;
+      if (!timeWords.every((word) => meeting.time && TIMES_OF_DAY[word](meeting.time))) return false;
       const words = searchWords(
         [
           meeting.name,
