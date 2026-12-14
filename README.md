@@ -76,7 +76,7 @@ npm run import -- path/to/file.csv  # import a downloaded CSV instead
 
 Normalization:
 
-- **Groups** are unique by name, ignoring case, spacing and punctuation ("Forged From Adversity" = "Forged from Adversity").
+- **Groups** are unique by **Group ID** (the GSO / Area service number) when a row has one, otherwise by name, ignoring case, spacing and punctuation ("Forged From Adversity" = "Forged from Adversity"). A row that names a group but has no Group ID joins that name's ID when the name only ever appears with one. A group with an ID but no Group name is named from the Group Lookup column ("A Vision for You Group (San Jose) — 000044095" → "A Vision for You Group"). When one name has several IDs, each group gets its Area city (or failing that its ID) after the name. Groups whose ID is in the synced Area Database get their Area record right away.
 - **Groups are inferred** for meetings with an empty Group column when the same meeting name repeats at no more than one address and one online link. Names are matched whole, so "10:10 Group -- In Person" and "10:10 Group -- Online" are two groups. Meetings with the same name but different Intergroup IDs stay apart, each group named with its ID ("Name (id12345)"). Names used at several different places (e.g. "Grupo Buena Voluntad") are left ungrouped. The import report (`--dry-run`) lists every inferred group so they can be checked.
 - **Locations** are unique by formatted address. When rows disagree, the most common location name and coordinates win, and the most specific region wins ("San Jose > South San Jose" over "San Jose").
 - **Online-only meetings** (location "Online Meeting" or a city-only address like "San Jose, CA, USA") have no location; the approximate city and region stay on the meeting.
