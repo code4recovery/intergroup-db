@@ -16,6 +16,7 @@ import { hasLanguage, typeCodeFromLabel, withDefaultLanguage } from "../lib/meet
 import {
   clean,
   cleanEmail,
+  cleanServiceNumber,
   cleanNotes,
   cleanUrl,
   cleanVenmo,
@@ -170,29 +171,70 @@ async function main() {
 
   const normalizeRegion = normalizeRegions(rows);
 
-  // ---------- groups: unique by name (case/spacing/punctuation-insensitive)
-  // `inferred` is for the report only: groups made from repeated meeting names rather than the Group column.
-  type GroupDraft = { name: string; names: string[]; intergroupId?: string; inferred: boolean; rows: Row[] };
+  // ---------- groups: by Group ID (the GSO / Area service number) when the row has one, otherwise by
+  // name (case/spacing/punctuation-insensitive). Rows that name a group but give no ID join that name's
+  // ID group when the name only ever appears with one ID.
+  // `inferred` is for the report only: groups made from repeated meeting names rather than the Group columns.
+  type GroupDraft = { name: string; names: string[]; intergroupId?: string; areaId?: string; areaName?: string; inferred: boolean; rows: Row[] };
   const groups = new Map<string, GroupDraft>();
+  /** The group each row belongs to, by key in `groups`. */
+  const groupOf = new Map<Row, string>();
+  const areaIdOf = (r: Row) => {
+    const id = cleanServiceNumber(r["Group ID"]);
+    if (id === undefined) note("Unreadable Group IDs (ignored)", `${clean(r["Slug"])}: "${r["Group ID"]}"`);
+    return id ?? undefined;
+  };
+  // "A Vision for You Group (San Jose) — 000044095" → name "A Vision for You Group", city "San Jose".
+  const lookupOf = (r: Row) => {
+    const m = clean(r["Group Lookup"])?.match(/^(.*?)\s*(?:\(([^()]*)\))?\s*—\s*\d+$/);
+    return m ? { name: m[1], city: m[2] } : undefined;
+  };
+  const idsByName = new Map<string, Set<string>>();
   for (const r of rows) {
     const name = clean(r["Group"]);
-    if (!name) continue;
-    const key = groupKey(name);
-    const g = groups.get(key) ?? { name, names: [], inferred: false, rows: [] };
-    g.names.push(name);
+    const id = areaIdOf(r);
+    if (name && id) idsByName.set(groupKey(name), (idsByName.get(groupKey(name)) ?? new Set()).add(id));
+  }
+  for (const r of rows) {
+    const name = clean(r["Group"]);
+    let id = areaIdOf(r);
+    if (!id && name && idsByName.get(groupKey(name))?.size === 1) id = [...idsByName.get(groupKey(name))!][0];
+    if (!name && !id) continue;
+    const key = id ? `area:${id}` : groupKey(name!);
+    const g = groups.get(key) ?? { name: "", names: [], inferred: false, rows: [], areaId: id };
+    if (name) g.names.push(name);
     g.rows.push(r);
     g.intergroupId ??= clean(r["Intergroup ID #"]) ?? undefined;
+    g.areaName ??= lookupOf(r)?.name;
     groups.set(key, g);
+    groupOf.set(r, key);
   }
   for (const g of groups.values()) {
-    g.name = mostCommon(g.names)!;
+    // A group the sheet gives only an ID is named from Group Lookup, else from its meetings.
+    g.name = mostCommon(g.names) ?? g.areaName ?? mostCommon(g.rows.map((r) => clean(r["Name"])!))!;
     const variants = [...new Set(g.names)];
     if (variants.length > 1) note("Group names merged", `${variants.map((v) => `"${v}"`).join(" + ")} → "${g.name}"`);
+    if (!g.names.length) note("Groups named from Group Lookup (no Group name in the sheet)", `${g.areaId}: "${g.name}" (${g.rows.length} meetings)`);
   }
+  // Group names are unique: different IDs under one name get the Area's city, or failing that the ID.
+  const byName = new Map<string, GroupDraft[]>();
+  for (const g of groups.values()) byName.set(groupKey(g.name), [...(byName.get(groupKey(g.name)) ?? []), g]);
+  for (const same of byName.values()) {
+    if (same.length < 2) continue;
+    const before = same[0].name;
+    for (const g of same) {
+      const city = g.rows.map(lookupOf).find((l) => l?.city)?.city;
+      g.name = `${g.name} (${city ?? g.areaId ?? "no ID"})`;
+    }
+    if (new Set(same.map((g) => groupKey(g.name))).size < same.length) for (const g of same) g.name = `${before} (${g.areaId ?? "no ID"})`;
+    note("Groups with one name and several IDs (renamed)", same.map((g) => `"${g.name}"`).join(", "));
+  }
+  /** Group keys by name, for matching inferred groups to named ones. */
+  const keyByName = new Map([...groups].map(([key, g]) => [groupKey(g.name), key]));
 
   // Infer groups for rows without one, from repeated meeting names that share one place. Names are
   // matched whole: "10:10 Group -- In Person" and "10:10 Group -- Online" are different meetings.
-  const groupless = rows.filter((r) => !clean(r["Group"]));
+  const groupless = rows.filter((r) => !groupOf.has(r));
   const clusters = new Map<string, Row[]>();
   for (const r of groupless) {
     const key = groupKey(clean(r["Name"])!);
@@ -224,11 +266,11 @@ async function main() {
     }
   }
 
-  const inferredFor = new Map<Row, string>();
   for (const { key, displayName, members } of candidates) {
-    if (groups.has(key)) {
-      members.forEach((r) => inferredFor.set(r, key));
-      note("Groups inferred", `${members.length} meetings named "${displayName}" → existing group "${groups.get(key)!.name}"`);
+    const existingKey = keyByName.get(key);
+    if (existingKey) {
+      members.forEach((r) => groupOf.set(r, existingKey));
+      note("Groups inferred", `${members.length} meetings named "${displayName}" → existing group "${groups.get(existingKey)!.name}"`);
       continue;
     }
     if (members.length < 2) continue;
@@ -250,7 +292,7 @@ async function main() {
       rows: members,
       intergroupId: members.map((r) => clean(r["Intergroup ID #"])).find(Boolean) ?? undefined,
     });
-    members.forEach((r) => inferredFor.set(r, key));
+    members.forEach((r) => groupOf.set(r, key));
     note("Groups inferred", `"${displayName}" from ${members.length} meetings`);
   }
 
@@ -279,7 +321,10 @@ async function main() {
   const cityOf = (address: string) => address.split(",").at(-3)?.trim().toLowerCase();
 
   if (dryRun) {
-    console.log(`\nWould create ${groups.size} groups (${[...groups.values()].filter((g) => g.inferred).length} inferred) and ${locations.size} locations.`);
+    const withId = [...groups.values()].filter((g) => g.areaId).length;
+    console.log(
+      `\nWould create ${groups.size} groups (${withId} with a Group ID, ${[...groups.values()].filter((g) => g.inferred).length} inferred) and ${locations.size} locations.`,
+    );
   }
 
   // Location name/region/coordinate choices (computed for the report even on a dry run)
@@ -323,7 +368,7 @@ async function main() {
   for (const [key, g] of groups) {
     const row = db
       .insert(schema.groups)
-      .values({ name: g.name, intergroupId: g.intergroupId ?? null })
+      .values({ name: g.name, intergroupId: g.intergroupId ?? null, areaId: g.areaId ?? null })
       .returning()
       .get();
     groupIds.set(key, row.id);
@@ -369,8 +414,7 @@ async function main() {
     if (!time) note("Rows with an unreadable time", `${slug}: "${r["Time"]}"`);
     const endTime = parseTime(r["End Time"]);
 
-    const explicitGroup = clean(r["Group"]);
-    const groupId = explicitGroup ? groupIds.get(groupKey(explicitGroup)) : groupIds.get(inferredFor.get(r) ?? "");
+    const groupId = groupIds.get(groupOf.get(r) ?? "");
 
     const online = isOnlineOnly(r);
     const address = clean(r["Formatted Address"]);
@@ -429,6 +473,17 @@ async function main() {
         WHERE m.id = ${table}.id`),
     );
   }
+
+  // Attach each group's Area record, if the Area Database has been synced here (otherwise the daily sync does it).
+  const linked = db.run(sql`UPDATE groups SET area_record = a.record, area_synced_at = a.synced_at
+    FROM area_groups AS a WHERE a.service_number = groups.area_id`).changes;
+  const notInArea = db
+    .select({ name: schema.groups.name, areaId: schema.groups.areaId })
+    .from(schema.groups)
+    .where(sql`${schema.groups.areaId} is not null and ${schema.groups.areaRecord} is null`)
+    .all();
+  for (const g of notInArea) note("Group IDs not in the Area Database import (no Area record)", `${g.areaId}: ${g.name}`);
+  console.log(`\nLinked ${linked} groups to their Area records.`);
 
   console.log(`\nImported ${imported} meetings, ${groupIds.size} groups, ${locationIds.size} locations.`);
   printReport();
