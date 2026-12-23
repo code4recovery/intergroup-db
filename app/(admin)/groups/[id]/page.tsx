@@ -126,16 +126,28 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
           }
         >
           <table className="table">
+            <thead>
+              <tr>
+                <th>Day</th>
+                <th>Time</th>
+                <th>Name</th>
+                <th>Location</th>
+              </tr>
+            </thead>
             <tbody>
               {meetings.map(({ meeting, location }) => (
                 <tr key={meeting.id} className={meeting.archivedAt ? "opacity-50" : ""}>
                   <td className="whitespace-nowrap">{dayName(meeting.day)}</td>
                   <td className="whitespace-nowrap tabular-nums">{formatTime(meeting.time)}</td>
                   <td>
-                    <Link className="link row-link font-semibold" href={`/meetings/${meeting.id}`}>
-                      {meeting.name}
-                    </Link>
-                    {meeting.archivedAt && <span className="badge ml-2">archived</span>}
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <Link className="link row-link font-semibold" href={`/meetings/${meeting.id}`}>
+                        {meeting.name}
+                      </Link>
+                      {meeting.types.includes("W") && <span className="badge">Women</span>}
+                      {meeting.types.includes("M") && <span className="badge">Men</span>}
+                      {meeting.archivedAt && <span className="badge">Archived</span>}
+                    </div>
                   </td>
                   <td className="text-stone-600">{location?.name ?? location?.formattedAddress ?? "Online"}</td>
                 </tr>
