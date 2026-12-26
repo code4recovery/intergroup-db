@@ -3,7 +3,7 @@ import fs from "node:fs";
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { db, schema } from "@/lib/db";
-import { GROUP_REQUIRED, ValidationError, readMeetingForm, saveMeeting, setMeetingArchived } from "@/lib/data";
+import { GROUP_REQUIRED, REQUEST_GROUP_REQUIRED, ValidationError, readMeetingForm, saveMeeting, setMeetingArchived } from "@/lib/data";
 import { buildFeed, publishFeed } from "@/lib/feed";
 import { LOCAL_FEED_PATH } from "@/lib/storage";
 import { approveRequest, markApprovedAfterEdit, needsGroup } from "@/lib/requests";
@@ -21,6 +21,7 @@ beforeAll(() => {
 function onlineForm(fields: Record<string, string | string[] | null> = {}) {
   const values: Record<string, string | string[] | null> = {
     name: "Test Meeting",
+    groupName: "Test Group",
     day: "2",
     time: "7:00 PM",
     types: ["O", "D", "EN"],
@@ -68,6 +69,13 @@ describe("the meeting form", () => {
     expect(fieldErrors(onlineForm({ name: " ", time: null }))).toMatchObject({ name: expect.any(String), time: expect.any(String) });
   });
 
+  it("requires a group, on new and existing meetings", () => {
+    const id = db.insert(schema.meetings).values(readMeetingForm(onlineForm({ name: "Grouped" }), userId).input).returning().get().id;
+    for (const meetingId of [null, id]) {
+      expect(fieldErrors(onlineForm({ groupName: " " }), meetingId)).toEqual({ groupName: GROUP_REQUIRED });
+    }
+  });
+
   it("requires a language", () => {
     expect(fieldErrors(onlineForm({ types: ["O", "D"] }))).toMatchObject({ types: "Choose at least one language." });
   });
@@ -113,7 +121,8 @@ describe("saving meetings", () => {
 
   it("publishes updated in local time", async () => {
     const id = await saveMeeting(null, readMeetingForm(onlineForm({ name: "Updated Time Meeting" }), userId), userId);
-    db.update(schema.meetings).set({ updatedAt: "2021-12-17 08:00:00" }).where(eq(schema.meetings.id, id)).run();
+    // Its group is new, which would count as the latest change.
+    db.update(schema.meetings).set({ groupId: null, updatedAt: "2021-12-17 08:00:00" }).where(eq(schema.meetings.id, id)).run();
     expect(buildFeed().find((m) => m.slug === "updated-time-meeting")!.updated).toBe("2021-12-17 00:00:00");
   });
 
@@ -236,7 +245,7 @@ describe("approving a public request", () => {
     expect(needsGroup(request)).toBe(true);
     const error = await approveRequest(request, userId).catch((e) => e);
     expect(error).toBeInstanceOf(ValidationError);
-    expect(error.fields).toEqual({ groupName: GROUP_REQUIRED });
+    expect(error.fields).toEqual({ groupName: REQUEST_GROUP_REQUIRED });
     expect(db.select().from(schema.meetings).where(eq(schema.meetings.name, "Groupless Request")).all()).toEqual([]);
     expect(db.select().from(schema.requests).where(eq(schema.requests.id, request.id)).get()!.status).toBe("pending");
   });
@@ -273,18 +282,18 @@ describe("approving a public request", () => {
   it("needs a group in the edit-then-approve form", () => {
     const error = (() => {
       try {
-        readMeetingForm(onlineForm({ name: "No Group Edit" }), userId, null, { requireGroup: true });
+        readMeetingForm(onlineForm({ name: "No Group Edit", groupName: null }), userId, null, { forRequest: true });
       } catch (e) {
         return e as ValidationError;
       }
     })();
-    expect(error?.fields).toEqual({ groupName: GROUP_REQUIRED });
+    expect(error?.fields).toEqual({ groupName: REQUEST_GROUP_REQUIRED });
   });
 
   it("adds the contact when a request is approved with edits", async () => {
     const request = newRequest("Edited Request");
     const form = onlineForm({ name: "Edited Request Meeting", groupName: "Edited Group" });
-    const meetingId = await saveMeeting(null, readMeetingForm(form, userId, null, { requireGroup: true }), userId, request.id);
+    const meetingId = await saveMeeting(null, readMeetingForm(form, userId, null, { forRequest: true }), userId, request.id);
     markApprovedAfterEdit(request, meetingId, userId);
     const meeting = meetingById(meetingId);
     expect(contactsOf(meeting.groupId!)).toEqual([expect.objectContaining({ email: "pat@example.org" })]);

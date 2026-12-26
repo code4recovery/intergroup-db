@@ -12,12 +12,10 @@ const MAX_RESULTS = 8;
 export function GroupNameField({
   groups,
   defaultValue,
-  required = false,
   error,
 }: {
   groups: string[];
   defaultValue: string;
-  required?: boolean;
   error?: string;
 }) {
   const id = "groupName";
@@ -53,7 +51,7 @@ export function GroupNameField({
           className="input"
           value={value}
           autoComplete="off"
-          required={required}
+          required
           aria-invalid={error ? true : undefined}
           role="combobox"
           aria-autocomplete="list"

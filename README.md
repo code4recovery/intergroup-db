@@ -48,7 +48,8 @@ GitHub Actions runs all four checks on every pull request and push to `main`
 ## Pages
 
 - `/`: sign in by email link; signed-in users go to `/meetings`
-- `/meetings`: search and filter by day, region or type; add, edit, archive and restore
+- `/meetings`: search and filter by day, region or type; add, edit, archive and restore. Every
+  meeting needs a group
 - `/groups`: each group's meetings, private intergroup contacts, outreach visits and Area record
 - `/locations`: saved locations (unique by formatted address) with map pins (OpenStreetMap). Staff can
   drag a pin up to 100 m from where the address puts it, e.g. to the right entrance
@@ -93,6 +94,9 @@ Normalization:
 - **Online-only meetings** (location "Online Meeting" or a city-only address like "San Jose, CA, USA") have no location; the approximate city and region stay on the meeting.
 - **Regions** are cleaned ("San Jose>East San Jose", "Los gatos", "Holister", and bare "Willow Glen" → "San Jose > Willow Glen").
 - **Types** are matched case-insensitively to Meeting Guide codes; days and names are trimmed; notes that are only punctuation ("`", "~") are dropped; existing slugs are kept so links don't break.
+
+Meetings can still come out of the import without a group. `npm run create-groups` lists a group for
+each one, named after the meeting, and `npm run create-groups -- --apply` creates them.
 
 ## Deploying to Fly.io
 

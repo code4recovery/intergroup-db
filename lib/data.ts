@@ -327,18 +327,24 @@ export async function resolveAddress(address: string, name: string | null, userI
 
 export type MeetingInput = Omit<typeof schema.meetings.$inferInsert, "id" | "createdAt" | "updatedAt" | "archivedAt">;
 
-/** Reads the meeting form. Location may be an existing id or a new location (fields prefixed "loc_"). */
 /** Approving a request needs a group: the person who sent it is added as one of its contacts. */
-export const GROUP_REQUIRED = "Pick a group, or type a new group's name. The person who sent the request is added as its contact.";
+export const REQUEST_GROUP_REQUIRED = "Pick a group, or type a new group's name. The person who sent the request is added as its contact.";
 
+/** Every meeting needs a group: outreach members find meetings, and log visits, through their groups. */
+export const GROUP_REQUIRED = "Pick a group, or type a new group's name.";
+
+/**
+ * Reads the meeting form. Location may be an existing id or a new location (fields prefixed "loc_").
+ * `forRequest` when saving approves a request, whose sender becomes the group's contact.
+ */
 export function readMeetingForm(
   form: FormData,
   userId: number | null,
   meetingId: number | null = null,
-  { requireGroup = false }: { requireGroup?: boolean } = {},
+  { forRequest = false }: { forRequest?: boolean } = {},
 ) {
   const errors: Record<string, string> = {};
-  if (requireGroup && !str(form, "groupName")) errors.groupName = GROUP_REQUIRED;
+  if (!str(form, "groupName")) errors.groupName = forRequest ? REQUEST_GROUP_REQUIRED : GROUP_REQUIRED;
   const name = str(form, "name");
   if (!name) errors.name = "Name is required.";
   const dayValue = str(form, "day");

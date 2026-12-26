@@ -2,7 +2,7 @@ import "server-only";
 import { eq } from "drizzle-orm";
 import { db, schema } from "./db";
 import type { RequestData } from "./db/schema";
-import { GROUP_REQUIRED, ValidationError, ensureGroup, resolveAddress, saveMeeting, setMeetingArchived, type MeetingInput } from "./data";
+import { REQUEST_GROUP_REQUIRED, ValidationError, ensureGroup, resolveAddress, saveMeeting, setMeetingArchived, type MeetingInput } from "./data";
 import { diff, logChange } from "./history";
 import { nowSql, dayName, formatTime } from "./format";
 import { slugify } from "./normalize";
@@ -153,7 +153,7 @@ export function needsGroup(request: Request) {
 
 /** Applies a request as submitted. Returns the meeting id. */
 export async function approveRequest(request: Request, userId: number) {
-  if (needsGroup(request)) throw new ValidationError({ groupName: GROUP_REQUIRED });
+  if (needsGroup(request)) throw new ValidationError({ groupName: REQUEST_GROUP_REQUIRED });
   let meetingId = request.meetingId;
   if (request.kind === "close") {
     if (meetingId) await setMeetingArchived(meetingId, true, userId, request.id);
