@@ -106,6 +106,19 @@ function entityNames(changes: Change[]) {
   return names;
 }
 
+/** The group of each visit these changes are about, by visit id. */
+function visitGroups(changes: Change[]) {
+  const ids = [...new Set(changes.filter((c) => c.entityType === "visit").map((c) => c.entityId))];
+  if (!ids.length) return new Map<number, { id: number; name: string }>();
+  const rows = db
+    .select({ visitId: schema.visits.id, id: schema.groups.id, name: schema.groups.name })
+    .from(schema.visits)
+    .innerJoin(schema.groups, eq(schema.groups.id, schema.visits.groupId))
+    .where(inArray(schema.visits.id, ids))
+    .all();
+  return new Map(rows.map((r) => [r.visitId, { id: r.id, name: r.name }]));
+}
+
 /** The group of each contact these changes are about, by contact id. */
 function contactGroups(changes: Change[]) {
   const ids = [...new Set(changes.filter((c) => c.entityType === "contact").map((c) => c.entityId))];
@@ -192,9 +205,13 @@ export function HistoryList({
   const names = referenceNames(rows.map((r) => r.change.diff));
   const entities = showEntity ? entityNames(rows.map((r) => r.change)) : new Map<string, string>();
   const groupsOfContacts = showEntity ? contactGroups(rows.map((r) => r.change)) : new Map<number, { id: number; name: string }>();
-  // A new contact's group is already in its list of fields.
-  const contactGroup = (change: Change) =>
-    change.entityType === "contact" && change.action !== "create" ? groupsOfContacts.get(change.entityId) : undefined;
+  const groupsOfVisits = showEntity ? visitGroups(rows.map((r) => r.change)) : new Map<number, { id: number; name: string }>();
+  // A new contact's or visit's group is already in its list of fields.
+  const parentGroup = (change: Change) => {
+    if (change.action === "create") return undefined;
+    if (change.entityType === "contact") return groupsOfContacts.get(change.entityId);
+    if (change.entityType === "visit") return groupsOfVisits.get(change.entityId);
+  };
   const entityLabel = (change: Change) =>
     entities.get(`${change.entityType}:${change.entityId}`) ?? nameFromDiff(change.diff) ?? `#${change.entityId}`;
   const value = (field: string, v: unknown) =>
@@ -223,12 +240,12 @@ export function HistoryList({
                   ) : (
                     entityLabel(change)
                   )}
-                  {contactGroup(change) && (
+                  {parentGroup(change) && (
                     <>
                       {" "}
                       of group{" "}
-                      <Link className="link" href={`/groups/${contactGroup(change)!.id}`}>
-                        {contactGroup(change)!.name}
+                      <Link className="link" href={`/groups/${parentGroup(change)!.id}`}>
+                        {parentGroup(change)!.name}
                       </Link>
                     </>
                   )}

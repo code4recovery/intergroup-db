@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { requireUser } from "@/lib/auth";
+import { requireEditor } from "@/lib/auth";
 import { HistoryList } from "@/components/history-list";
 
 // Admin pages read the session and live data on every request.
@@ -8,7 +8,7 @@ export const instant = false;
 export const metadata: Metadata = { title: "History" };
 
 export default async function HistoryPage() {
-  await requireUser();
+  await requireEditor();
   return (
     <div className="space-y-4">
       <h1>Change history</h1>

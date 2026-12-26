@@ -60,6 +60,16 @@ export function nowSql() {
   return new Date().toISOString().replace("T", " ").slice(0, 19);
 }
 
+/** Today's date in the intergroup's time zone, as "YYYY-MM-DD". */
+export function today() {
+  return utcToLocal(nowSql()).slice(0, 10);
+}
+
+/** A calendar date: "2026-12-05" → "Dec 5, 2026". */
+export function formatDate(value: string) {
+  return new Date(`${value}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", dateStyle: "medium" });
+}
+
 /** A group or location is archived when it has meetings and none of them is still active. */
 export function isArchived(meetings: number, activeMeetings: number) {
   return meetings > 0 && activeMeetings === 0;

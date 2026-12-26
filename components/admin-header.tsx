@@ -51,7 +51,7 @@ export function AdminHeader({ nav, account }: { nav: NavItem[]; account: ReactNo
   return (
     <header className="border-b border-stone-200 bg-surface">
       <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-2">
-        {/* On phones the brand icon opens the menu (an X closes it); on wider screens it links to Meetings. */}
+        {/* On phones the brand icon opens the menu (an X closes it); on wider screens it links to the first page. */}
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
@@ -68,7 +68,7 @@ export function AdminHeader({ nav, account }: { nav: NavItem[]; account: ReactNo
             <DatabaseIcon className="size-6" />
           )}
         </button>
-        <Link href="/meetings" aria-label="Meeting Database" title="Meeting Database" className="hidden text-stone-900 md:block">
+        <Link href={nav[0]?.href ?? "/groups"} aria-label="Meeting Database" title="Meeting Database" className="hidden text-stone-900 md:block">
           <DatabaseIcon className="size-6" />
         </Link>
         <nav aria-label="Main" className="hidden items-center gap-1 md:flex">

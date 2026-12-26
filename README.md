@@ -49,18 +49,29 @@ GitHub Actions runs all four checks on every pull request and push to `main`
 
 - `/`: sign in by email link; signed-in users go to `/meetings`
 - `/meetings`: search and filter by day, region or type; add, edit, archive and restore
-- `/groups`: each group's meetings, private intergroup contacts and Area record
+- `/groups`: each group's meetings, private intergroup contacts, outreach visits and Area record
 - `/locations`: saved locations (unique by formatted address) with map pins (OpenStreetMap). Staff can
   drag a pin up to 100 m from where the address puts it, e.g. to the right entrance
 - `/requests`: review queue for public submissions: approve, edit then approve, or decline
 - `/history`: who changed what, and when
-- `/users`: admins add people and set each one's role (admin or editor). Deleting someone with no history
+- `/users`: admins add people and set each one's role (see [Roles](#roles)). Deleting someone with no history
   removes them for good; anyone else is soft deleted (struck through, and can be restored)
 - `/submit`: the public New / Updated Meeting Form. `/submit?slug=<slug>` fills in a meeting (`?meeting=`
   also works); each meeting's `feedback_url` in the feed links there, using `APP_URL`
 - `/meetings.json`: live preview of the feed
 - `/demo`: public; the live feed in [TSML UI](https://tsml-ui.code4recovery.org), as the website shows it.
   `/demo#/<slug>` opens a meeting, which is where "View in demo" on a meeting's page goes
+
+## Roles
+
+| Role | Can do |
+| --- | --- |
+| Admin | everything, including managing users |
+| Editor | everything but managing users |
+| Outreach | see groups, log visits to them (and change or remove their own visits), and add contacts. No other pages, and no editing of groups, meetings, locations or existing contacts |
+
+Rules live in `lib/roles.ts`; pages and actions enforce them with `requireUser`, `requireEditor` and
+`requireAdmin` (`lib/auth.ts`). A new page or action that changes data should start with `requireEditor`.
 
 ## Importing from the Google Sheet
 

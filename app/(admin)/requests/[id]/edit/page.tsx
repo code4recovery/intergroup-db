@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
-import { requireUser } from "@/lib/auth";
+import { requireEditor } from "@/lib/auth";
 import { db, schema } from "@/lib/db";
 import { findLocationByAddress } from "@/lib/data";
 import { formOptions } from "@/lib/options";
@@ -16,7 +16,7 @@ export const instant = false;
 export const metadata: Metadata = { title: "Edit request" };
 
 export default async function EditRequestPage({ params }: PageProps<"/requests/[id]/edit">) {
-  await requireUser();
+  await requireEditor();
   const id = Number((await params).id);
   const request = db.select().from(schema.requests).where(eq(schema.requests.id, id)).get();
   if (!request) notFound();

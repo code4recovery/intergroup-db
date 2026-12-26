@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
-import { requireUser } from "@/lib/auth";
+import { requireEditor } from "@/lib/auth";
 import { db, schema } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
 import { pageOf, pageOfIds } from "@/lib/paging";
@@ -52,7 +52,7 @@ function RequestRow({ row: { request, meeting } }: { row: ReturnType<typeof find
 }
 
 export default async function RequestsPage({ searchParams }: PageProps<"/requests">) {
-  await requireUser();
+  await requireEditor();
   const params = await searchParams;
   const status = STATUSES.find((s) => s === params.status) ?? "pending";
   const rows = findRequests(status);
@@ -60,7 +60,7 @@ export default async function RequestsPage({ searchParams }: PageProps<"/request
   const ids = rows.map((row) => row.request.id);
   async function loadMore(offset: number) {
     "use server";
-    await requireUser();
+    await requireEditor();
     return pageOfIds(ids, offset, findRequests(null), (row) => row.request.id, (row) => <RequestRow key={row.request.id} row={row} />);
   }
   const first = pageOf(rows, 0, (row) => <RequestRow key={row.request.id} row={row} />);

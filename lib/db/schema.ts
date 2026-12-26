@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { ROLES } from "../roles";
 import {
   integer,
   real,
@@ -20,7 +21,7 @@ export const users = sqliteTable("users", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   email: text("email").notNull().unique(),
   name: text("name"),
-  role: text("role", { enum: ["admin", "editor"] }).notNull().default("editor"),
+  role: text("role", { enum: ROLES }).notNull().default("editor"),
   lastLoginAt: text("last_login_at"),
   /** When the user was deleted (soft: the row and its history stay, but they can't sign in). */
   deletedAt: text("deleted_at"),
@@ -93,6 +94,20 @@ export const contacts = sqliteTable(
     ...timestamps,
   },
   (t) => [index("contacts_group").on(t.groupId)],
+);
+
+// Outreach committee visits to groups. Private: never published.
+export const visits = sqliteTable(
+  "visits",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    groupId: integer("group_id").notNull().references(() => groups.id, { onDelete: "cascade" }),
+    userId: integer("user_id").notNull().references(() => users.id), // who logged it
+    visitedOn: text("visited_on").notNull(), // YYYY-MM-DD, local
+    notes: text("notes"),
+    ...timestamps,
+  },
+  (t) => [index("visits_group").on(t.groupId)],
 );
 
 export const locations = sqliteTable("locations", {
@@ -195,7 +210,7 @@ export const changes = sqliteTable(
     id: integer("id").primaryKey({ autoIncrement: true }),
     userId: integer("user_id").references(() => users.id),
     entityType: text("entity_type", {
-      enum: ["meeting", "group", "location", "contact", "request", "user"],
+      enum: ["meeting", "group", "location", "contact", "visit", "request", "user"],
     }).notNull(),
     entityId: integer("entity_id").notNull(),
     action: text("action").notNull(), // create, update, archive, restore, delete, import, approve, decline

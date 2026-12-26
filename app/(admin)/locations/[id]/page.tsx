@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
-import { requireUser } from "@/lib/auth";
+import { requireEditor } from "@/lib/auth";
 import { db, schema } from "@/lib/db";
 import { dayName, formatTime } from "@/lib/format";
 import { listRegions } from "@/lib/regions";
@@ -17,7 +17,7 @@ export const instant = false;
 export const metadata: Metadata = { title: "Location" };
 
 export default async function LocationPage({ params }: PageProps<"/locations/[id]">) {
-  await requireUser();
+  await requireEditor();
   const id = Number((await params).id);
   const location = db.select().from(schema.locations).where(eq(schema.locations.id, id)).get();
   if (!location) notFound();

@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { eq } from "drizzle-orm";
-import { requireUser } from "@/lib/auth";
+import { requireEditor } from "@/lib/auth";
 import { db, schema } from "@/lib/db";
 import { readMeetingForm, saveMeeting, ValidationError } from "@/lib/data";
 import { approveRequest, declineRequest, markApprovedAfterEdit } from "@/lib/requests";
@@ -23,7 +23,7 @@ function pending(id: number) {
 }
 
 export async function approveAction(id: number) {
-  const user = await requireUser();
+  const user = await requireEditor();
   try {
     await approveRequest(pending(id), user.id);
   } catch (e) {
@@ -36,13 +36,13 @@ export async function approveAction(id: number) {
 }
 
 export async function declineAction(id: number, form: FormData) {
-  const user = await requireUser();
+  const user = await requireEditor();
   declineRequest(pending(id), user.id, clean(form.get("note")));
   done(id);
 }
 
 export async function approveWithEditsAction(id: number, _prev: FormState, form: FormData): Promise<FormState> {
-  const user = await requireUser();
+  const user = await requireEditor();
   const request = pending(id);
   try {
     const meetingId = await saveMeeting(request.meetingId, readMeetingForm(form, user.id, request.meetingId, { requireGroup: true }), user.id, id);

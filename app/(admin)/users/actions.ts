@@ -7,13 +7,20 @@ import { db, schema } from "@/lib/db";
 import { logChange } from "@/lib/history";
 import { nowSql } from "@/lib/format";
 import { clean, cleanEmail } from "@/lib/normalize";
+import { isRole, type Role } from "@/lib/roles";
 import { deleteUser } from "@/lib/users";
+
+/** The role picked in a form; anything unknown gets the one that can do the least. */
+function readRole(form: FormData): Role {
+  const role = form.get("role");
+  return isRole(role) ? role : "outreach";
+}
 
 export async function addUserAction(form: FormData) {
   const admin = await requireAdmin();
   const email = cleanEmail(form.get("email"));
   if (!email || !/^\S+@\S+\.\S+$/.test(email)) redirect("/users?error=email");
-  const role = form.get("role") === "admin" ? "admin" : "editor";
+  const role = readRole(form);
   const existing = db.select().from(schema.users).where(eq(schema.users.email, email)).get();
   if (existing && !existing.deletedAt) redirect("/users?error=exists");
   if (existing) {
@@ -31,7 +38,7 @@ export async function addUserAction(form: FormData) {
 export async function setRoleAction(id: number, form: FormData) {
   const admin = await requireAdmin();
   if (id === admin.id) redirect("/users?error=self");
-  const role = form.get("role") === "admin" ? "admin" : "editor";
+  const role = readRole(form);
   const user = db.select().from(schema.users).where(eq(schema.users.id, id)).get();
   if (user && !user.deletedAt && user.role !== role) {
     db.update(schema.users).set({ role, updatedAt: nowSql() }).where(eq(schema.users.id, id)).run();

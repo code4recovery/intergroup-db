@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
-import { requireUser } from "@/lib/auth";
+import { requireEditor } from "@/lib/auth";
 import { db, schema } from "@/lib/db";
 import { demoMeetingUrl, formatDateTime } from "@/lib/format";
 import { formOptions } from "@/lib/options";
@@ -19,7 +19,7 @@ export const instant = false;
 export const metadata: Metadata = { title: "Edit meeting" };
 
 export default async function MeetingPage({ params, searchParams }: PageProps<"/meetings/[id]">) {
-  await requireUser();
+  await requireEditor();
   const id = Number((await params).id);
   const { saved } = await searchParams;
   const meeting = db.select().from(schema.meetings).where(eq(schema.meetings.id, id)).get();

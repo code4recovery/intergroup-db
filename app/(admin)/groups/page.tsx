@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { sql } from "drizzle-orm";
+import { canEdit } from "@/lib/roles";
 import { requireUser } from "@/lib/auth";
 import { db, schema } from "@/lib/db";
 import { pageOf, pageOfIds } from "@/lib/paging";
-import { isArchived } from "@/lib/format";
+import { formatDate, isArchived } from "@/lib/format";
+import { groupSortParams, nextGroupSort, readGroupSort, sortGroups, type GroupSortKey } from "@/lib/group-sort";
+import { SortHeading } from "@/components/sort-heading";
 import { InfiniteRows } from "@/components/infinite-rows";
 import { AutoSubmitForm } from "@/components/auto-submit-form";
 import { SearchInput } from "@/components/search-input";
@@ -37,7 +40,7 @@ function searchText(group: typeof schema.groups.$inferSelect) {
 
 /**
  * Groups where every word of `query` appears in the name, IDs or Area record (FNV, address, city,
- * ZIP...), with meeting and contact counts. A group is archived when it has meetings and all of them
+ * ZIP...), with meeting and contact counts and the last visit. A group is archived when it has meetings and all of them
  * are archived; without a search those are left out.
  */
 function findGroups(query: string) {
@@ -48,6 +51,7 @@ function findGroups(query: string) {
       meetings: sql<number>`(select count(*) from meetings m where m.group_id = "groups"."id" and m.archived_at is null)`,
       allMeetings: sql<number>`(select count(*) from meetings m where m.group_id = "groups"."id")`,
       contacts: sql<number>`(select count(*) from contacts c where c.group_id = "groups"."id")`,
+      lastVisit: sql<string | null>`(select max(v.visited_on) from visits v where v.group_id = "groups"."id")`,
     })
     .from(schema.groups)
     .orderBy(schema.groups.name)
@@ -60,7 +64,7 @@ function findGroups(query: string) {
     });
 }
 
-function GroupRow({ row: { group, meetings, contacts, archived } }: { row: ReturnType<typeof findGroups>[number] }) {
+function GroupRow({ row: { group, meetings, contacts, lastVisit, archived } }: { row: ReturnType<typeof findGroups>[number] }) {
   return (
     <tr>
       <td>
@@ -71,6 +75,7 @@ function GroupRow({ row: { group, meetings, contacts, archived } }: { row: Retur
       </td>
       <td className="text-center tabular-nums">{meetings}</td>
       <td className="text-center tabular-nums">{contacts}</td>
+      <td className="text-center whitespace-nowrap">{lastVisit ? formatDate(lastVisit) : <span className="text-stone-400">—</span>}</td>
       <td className="text-center font-mono text-sm text-stone-900 tabular-nums">{group.intergroupId ?? <span className="font-sans text-stone-400">—</span>}</td>
       <td className="text-center font-mono text-sm text-stone-900 tabular-nums">{group.areaId ?? <span className="font-sans text-stone-400">—</span>}</td>
     </tr>
@@ -78,11 +83,17 @@ function GroupRow({ row: { group, meetings, contacts, archived } }: { row: Retur
 }
 
 export default async function GroupsPage({ searchParams }: PageProps<"/groups">) {
-  await requireUser();
-  const { q } = await searchParams;
+  const user = await requireUser();
+  const { q, sort: sortParam, dir } = await searchParams;
   const search = typeof q === "string" ? q.trim() : "";
   const query = search.toLowerCase();
-  const groups = findGroups(query);
+  const sort = readGroupSort(sortParam, dir);
+  const groups = sortGroups(findGroups(query), sort);
+  // A column heading's link and state; it keeps the search.
+  const heading = (key: GroupSortKey) => {
+    const params = new URLSearchParams({ ...(search ? { q: search } : {}), ...groupSortParams(nextGroupSort(sort, key)) }).toString();
+    return { href: params ? `/groups?${params}` : "/groups", sorted: sort.key === key ? sort.dir : undefined };
+  };
 
   const ids = groups.map((row) => row.group.id);
   async function loadMore(offset: number) {
@@ -99,26 +110,33 @@ export default async function GroupsPage({ searchParams }: PageProps<"/groups">)
         <h1>
           Groups <span className="font-normal text-stone-500">({groups.length})</span>
         </h1>
-        <Link href="/groups/new" className="btn btn-primary">
-          Add group
-        </Link>
+        {canEdit(user) && (
+          <Link href="/groups/new" className="btn btn-primary">
+            Add group
+          </Link>
+        )}
       </div>
       {/* Keyed by the search so the box resets when the URL changes (e.g. clicking Groups in the menu). */}
       <AutoSubmitForm key={search} action="/groups" className="max-w-sm">
         <SearchInput defaultValue={search} placeholder="Search name, ID, FNV, address or city" label="Search" />
+        {/* Searching keeps the sort. */}
+        {Object.entries(groupSortParams(sort)).map(([name, value]) => (
+          <input key={name} type="hidden" name={name} value={value} />
+        ))}
       </AutoSubmitForm>
       <div className="card overflow-x-auto p-0">
         <table className="table">
           <thead>
             <tr>
-              <th>Name</th>
-              <th className="text-center">Meetings</th>
-              <th className="text-center">Contacts</th>
+              <SortHeading {...heading("name")}>Name</SortHeading>
+              <SortHeading {...heading("meetings")} className="text-center">Meetings</SortHeading>
+              <SortHeading {...heading("contacts")} className="text-center">Contacts</SortHeading>
+              <SortHeading {...heading("visit")} className="text-center">Last visit</SortHeading>
               <th className="text-center">Intergroup ID</th>
               <th className="text-center">GSO / Area service number</th>
             </tr>
           </thead>
-          <InfiniteRows key={query} next={first.next} loadMore={loadMore} colSpan={5}>
+          <InfiniteRows key={JSON.stringify([query, sort])} next={first.next} loadMore={loadMore} colSpan={6}>
             {first.rows}
           </InfiniteRows>
         </table>

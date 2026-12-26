@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { requireUser } from "@/lib/auth";
+import { requireEditor } from "@/lib/auth";
 import { formOptions } from "@/lib/options";
 import { MeetingForm } from "@/components/meeting-form";
 import { DEFAULT_LANGUAGE } from "@/lib/meeting-types";
@@ -11,7 +11,7 @@ export const instant = false;
 export const metadata: Metadata = { title: "Add meeting" };
 
 export default async function NewMeetingPage() {
-  await requireUser();
+  await requireEditor();
   return (
     <div className="space-y-4">
       <h1>Add meeting</h1>

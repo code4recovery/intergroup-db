@@ -1,12 +1,12 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { requireUser } from "@/lib/auth";
+import { requireEditor } from "@/lib/auth";
 import { readMeetingForm, saveMeeting, setMeetingArchived, ValidationError } from "@/lib/data";
 import type { FormState } from "@/components/form-state";
 
 export async function saveMeetingAction(id: number | null, _prev: FormState, form: FormData): Promise<FormState> {
-  const user = await requireUser();
+  const user = await requireEditor();
   let meetingId: number;
   try {
     meetingId = await saveMeeting(id, readMeetingForm(form, user.id, id), user.id);
@@ -18,7 +18,7 @@ export async function saveMeetingAction(id: number | null, _prev: FormState, for
 }
 
 export async function archiveMeetingAction(id: number, archived: boolean) {
-  const user = await requireUser();
+  const user = await requireEditor();
   await setMeetingArchived(id, archived, user.id);
   redirect(`/meetings/${id}`);
 }
