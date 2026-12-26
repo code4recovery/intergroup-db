@@ -58,6 +58,7 @@ describe("saving a location with lookups on", () => {
   it("geocodes a new location from the meeting form", async () => {
     const form = locationForm({
       name: "Geo Meeting",
+      groupName: "Geocoded Group",
       day: "1",
       time: "19:00",
       types: DEFAULT_LANGUAGE,
@@ -125,7 +126,7 @@ describe("a new location needs", () => {
 
   it("latitude and longitude in the meeting form", async () => {
     const user = userId();
-    const form = locationForm({ name: "Pointless Meeting", day: "1", time: "19:00", types: DEFAULT_LANGUAGE, locationId: "new", loc_name: "Pointless", loc_formattedAddress: "5 Needs St", loc_regionId: String(regionId()) });
+    const form = locationForm({ name: "Pointless Meeting", groupName: "Geocoded Group", day: "1", time: "19:00", types: DEFAULT_LANGUAGE, locationId: "new", loc_name: "Pointless", loc_formattedAddress: "5 Needs St", loc_regionId: String(regionId()) });
     const error = await saveMeeting(null, readMeetingForm(form, user), user).catch((e) => e);
     expect(error.fields).toEqual({ loc_latitude: "Latitude and longitude are required." });
   });

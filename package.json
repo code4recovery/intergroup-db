@@ -27,6 +27,7 @@
     "sync:area": "tsx --env-file-if-exists=.env.local scripts/sync-area.ts",
     "compare": "tsx --env-file-if-exists=.env.local scripts/compare-live.ts",
     "add-english": "tsx --env-file-if-exists=.env.local scripts/add-english.ts",
+    "create-groups": "tsx --env-file-if-exists=.env.local scripts/create-groups.ts",
     "icons": "tsx scripts/make-icons.ts"
   },
   "dependencies": {
