@@ -3,7 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { db, schema } from "./db";
 import { diff, logChange } from "./history";
 import { schedulePublish } from "./feed";
-import { nowSql } from "./format";
+import { nowSql, today } from "./format";
 import { ADDRESS_NOT_FOUND, geocode, geocodingEnabled } from "./geocode";
 import { MAX_PIN_DISTANCE, PIN_TOO_FAR, distanceMeters } from "./distance";
 import { LANGUAGE_REQUIRED, MEETING_TYPES, hasLanguage, typesProblem } from "./meeting-types";
@@ -118,6 +118,39 @@ export function deleteContact(id: number, userId: number) {
   if (!before) return;
   db.delete(schema.contacts).where(eq(schema.contacts.id, id)).run();
   logChange({ userId, entityType: "contact", entityId: id, action: "delete", diff: diff(before, { name: null }) });
+}
+
+// --- visits (private) --------------------------------------------------------------
+
+export function getVisit(id: number) {
+  return db.select().from(schema.visits).where(eq(schema.visits.id, id)).get();
+}
+
+/** Logs a visit to a group, or changes one. A changed visit keeps its group and who logged it. */
+export function saveVisit(id: number | null, groupId: number, form: FormData, userId: number) {
+  const values = { visitedOn: str(form, "visitedOn") ?? "", notes: cleanNotes(form.get("notes")) };
+  const date = new Date(`${values.visitedOn}T00:00:00Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== values.visitedOn) {
+    throw new ValidationError({ visitedOn: "Enter the date of the visit." });
+  }
+  if (values.visitedOn > today()) throw new ValidationError({ visitedOn: "The visit can't be in the future." });
+
+  if (id) {
+    const before = getVisit(id);
+    if (!before) return;
+    db.update(schema.visits).set({ ...values, updatedAt: nowSql() }).where(eq(schema.visits.id, id)).run();
+    logChange({ userId, entityType: "visit", entityId: id, action: "update", diff: diff(before, values) });
+    return;
+  }
+  const row = db.insert(schema.visits).values({ ...values, groupId, userId }).returning().get();
+  logChange({ userId, entityType: "visit", entityId: row.id, action: "create", diff: diff(null, { groupId, ...values }) });
+}
+
+export function deleteVisit(id: number, userId: number) {
+  const before = getVisit(id);
+  if (!before) return;
+  db.delete(schema.visits).where(eq(schema.visits.id, id)).run();
+  logChange({ userId, entityType: "visit", entityId: id, action: "delete", diff: diff(before, { groupId: null, visitedOn: null, notes: null }) });
 }
 
 // --- locations -------------------------------------------------------------------

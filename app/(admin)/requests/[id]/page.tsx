@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
-import { requireUser } from "@/lib/auth";
+import { requireEditor } from "@/lib/auth";
 import { db, schema } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
 import { meetingAsRequestData, needsGroup, REQUEST_FIELDS, sameValue } from "@/lib/requests";
@@ -23,7 +23,7 @@ const MISSING: Record<string, string> = {
 const KIND = { new: "New meeting", change: "Change to a meeting", close: "Meeting has closed" };
 
 export default async function RequestPage({ params, searchParams }: PageProps<"/requests/[id]">) {
-  await requireUser();
+  await requireEditor();
   const id = Number((await params).id);
   const { missing } = await searchParams;
   const missingParts = String(missing ?? "")

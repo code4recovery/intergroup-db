@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { requireAdmin } from "@/lib/auth";
 import { db, schema } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
+import { ROLE_LABELS } from "@/lib/roles";
 import { RoleSelect } from "@/components/role-select";
 import { ArchiveButton } from "@/components/archive-button";
 import { addUserAction, deleteUserAction, restoreUserAction, setRoleAction } from "./actions";
@@ -28,6 +29,9 @@ export default async function UsersPage({ searchParams }: PageProps<"/users">) {
     <div className="space-y-4">
       <h1>Users</h1>
       <p className="text-sm text-stone-600">People who can sign in. They get a sign-in link by email; there are no passwords.</p>
+      <p className="text-sm text-stone-600">
+        Admins manage users and edit everything. Editors edit everything but users. Outreach members see groups, log visits and add contacts.
+      </p>
       {typeof error === "string" && ERRORS[error] && <p className="alert alert-error">{ERRORS[error]}</p>}
       <div className="card overflow-x-auto p-0">
         <table className="table">
@@ -47,7 +51,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/users">) {
                   {/* Users deleted before soft delete may still carry a removed-<id>- prefix (when their email was reused). */}
                   <td className="line-through">{u.email.replace(/^removed-\d+-/, "")}</td>
                   <td className="line-through">{u.name}</td>
-                  <td className="line-through">{u.role === "admin" ? "Admin" : "Editor"}</td>
+                  <td className="line-through">{ROLE_LABELS[u.role]}</td>
                   <td>Deleted {formatDateTime(u.deletedAt)}</td>
                   <td className="whitespace-nowrap text-right">
                     <form action={restoreUserAction.bind(null, u.id)}>
@@ -95,6 +99,7 @@ export default async function UsersPage({ searchParams }: PageProps<"/users">) {
           <label className="label" htmlFor="role">Role</label>
           <select id="role" name="role" className="input">
             <option value="editor">Editor</option>
+            <option value="outreach">Outreach</option>
             <option value="admin">Admin</option>
           </select>
         </div>

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { sql } from "drizzle-orm";
-import { requireUser } from "@/lib/auth";
+import { requireEditor } from "@/lib/auth";
 import { db, schema } from "@/lib/db";
 import { listRegions } from "@/lib/regions";
 import { pageOf, pageOfIds } from "@/lib/paging";
@@ -53,7 +53,7 @@ function LocationRow({ row: { location, meetings, region, archived } }: { row: R
 }
 
 export default async function LocationsPage({ searchParams }: PageProps<"/locations">) {
-  await requireUser();
+  await requireEditor();
   const { q } = await searchParams;
   const search = typeof q === "string" ? q.trim() : "";
   const query = search.toLowerCase();
@@ -62,7 +62,7 @@ export default async function LocationsPage({ searchParams }: PageProps<"/locati
   const ids = rows.map((row) => row.location.id);
   async function loadMore(offset: number) {
     "use server";
-    await requireUser();
+    await requireEditor();
     // Look rows up among the same results: a search's results can include archived ones.
     return pageOfIds(ids, offset, findLocations(query), (row) => row.location.id, (row) => <LocationRow key={row.location.id} row={row} />);
   }

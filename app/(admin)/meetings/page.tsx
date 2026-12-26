@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { eq } from "drizzle-orm";
-import { requireUser } from "@/lib/auth";
+import { requireEditor } from "@/lib/auth";
 import { db, schema } from "@/lib/db";
 import { DAYS, dayName, formatTime } from "@/lib/format";
 import { MEETING_TYPES } from "@/lib/meeting-types";
@@ -146,7 +146,7 @@ function MeetingRow({ row: { meeting, location, group: g } }: { row: MeetingList
 }
 
 export default async function MeetingsPage({ searchParams }: PageProps<"/meetings">) {
-  await requireUser();
+  await requireEditor();
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q : "";
   const { rows } = findMeetings(params);
@@ -155,7 +155,7 @@ export default async function MeetingsPage({ searchParams }: PageProps<"/meeting
   const ids = rows.map((row) => row.meeting.id);
   async function loadMore(offset: number) {
     "use server";
-    await requireUser();
+    await requireEditor();
     return pageOfIds(ids, offset, findMeetings(params).all, (row) => row.meeting.id, (row) => <MeetingRow key={row.meeting.id} row={row} />);
   }
   const first = pageOf(rows, 0, (row) => <MeetingRow key={row.meeting.id} row={row} />);

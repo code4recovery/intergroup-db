@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { requireUser } from "@/lib/auth";
+import { requireEditor } from "@/lib/auth";
 import { findLocationByAddress, saveLocation, ValidationError } from "@/lib/data";
 import { ADDRESS_NOT_FOUND, geocode, geocodingEnabled } from "@/lib/geocode";
 import type { FormState } from "@/components/form-state";
@@ -13,7 +13,7 @@ export type GeocodeResponse = {
 };
 
 export async function geocodeAction(address: string): Promise<GeocodeResponse> {
-  await requireUser();
+  await requireEditor();
   if (!address.trim()) return { error: "Type an address first." };
   const known = findLocationByAddress(address);
   if (known) return { existing: { id: known.id, label: known.name ?? known.formattedAddress } };
@@ -26,7 +26,7 @@ export async function geocodeAction(address: string): Promise<GeocodeResponse> {
 }
 
 export async function saveLocationAction(id: number | null, _prev: FormState, form: FormData): Promise<FormState> {
-  const user = await requireUser();
+  const user = await requireEditor();
   let locationId: number;
   try {
     locationId = await saveLocation(id, form, user.id);

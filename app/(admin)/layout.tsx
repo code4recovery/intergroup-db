@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { eq, sql } from "drizzle-orm";
 import { getUser } from "@/lib/auth";
+import { canEdit } from "@/lib/roles";
 import { pdfUrl } from "@/lib/format";
 import { db, schema } from "@/lib/db";
 import { AccountMenu } from "@/components/account-menu";
@@ -24,8 +25,10 @@ async function UserMenu() {
   return <AccountMenu label={user.name ?? user.email} isAdmin={user.role === "admin"} signOut={signOutAction} />;
 }
 
-export default function AdminLayout({ children }: LayoutProps<"/">) {
-  const nav = [
+/** The header, with the pages this person can use: outreach members only have Groups. */
+async function Header() {
+  const user = await getUser();
+  const editorNav = [
     { href: "/meetings", label: "Meetings" },
     { href: "/groups", label: "Groups" },
     { href: "/locations", label: "Locations" },
@@ -39,18 +42,26 @@ export default function AdminLayout({ children }: LayoutProps<"/">) {
       ),
     },
     { href: "/history", label: "History" },
-    { href: pdfUrl(), label: "PDF", external: true },
   ];
+  const nav = user && canEdit(user) ? editorNav : [{ href: "/groups", label: "Groups" }];
+  return (
+    <AdminHeader
+      nav={[...nav, { href: pdfUrl(), label: "PDF", external: true }]}
+      account={
+        <Suspense>
+          <UserMenu />
+        </Suspense>
+      }
+    />
+  );
+}
+
+export default function AdminLayout({ children }: LayoutProps<"/">) {
   return (
     <>
-      <AdminHeader
-        nav={nav}
-        account={
-          <Suspense>
-            <UserMenu />
-          </Suspense>
-        }
-      />
+      <Suspense fallback={<AdminHeader nav={[]} account={null} />}>
+        <Header />
+      </Suspense>
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
     </>
   );

@@ -1,5 +1,7 @@
 "use client";
 
+import { ROLES, ROLE_LABELS, type Role } from "@/lib/roles";
+
 /** A user's role as a dropdown that saves as soon as it changes. Disabled for the signed-in admin's own row. */
 export function RoleSelect({
   action,
@@ -8,7 +10,7 @@ export function RoleSelect({
   label,
 }: {
   action: (form: FormData) => Promise<void>;
-  role: "admin" | "editor";
+  role: Role;
   disabled?: boolean;
   label: string;
 }) {
@@ -23,8 +25,11 @@ export function RoleSelect({
         onChange={(e) => e.currentTarget.form?.requestSubmit()}
         className="input w-auto py-1 disabled:cursor-not-allowed disabled:opacity-60"
       >
-        <option value="admin">Admin</option>
-        <option value="editor">Editor</option>
+        {ROLES.map((r) => (
+          <option key={r} value={r}>
+            {ROLE_LABELS[r]}
+          </option>
+        ))}
       </select>
     </form>
   );

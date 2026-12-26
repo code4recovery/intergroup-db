@@ -7,6 +7,7 @@ import { and, eq, gt, isNull, lt, or } from "drizzle-orm";
 import { db, schema } from "./db";
 import { emailLinkUrl, sendEmail } from "./email";
 import { nowSql } from "./format";
+import { canEdit } from "./roles";
 
 export const SESSION_COOKIE = "session";
 const SESSION_DAYS = 30;
@@ -85,6 +86,13 @@ export async function getUser(): Promise<User | null> {
 export async function requireUser() {
   const user = await getUser();
   if (!user) redirect("/");
+  return user;
+}
+
+/** For everything that changes meetings, groups, locations or requests: sends outreach members to Groups. */
+export async function requireEditor() {
+  const user = await requireUser();
+  if (!canEdit(user)) redirect("/groups");
   return user;
 }
 
