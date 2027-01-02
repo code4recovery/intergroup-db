@@ -106,11 +106,11 @@ remote builder, so Docker isn't needed locally.
 **First time**
 
 ```bash
-fly apps create intergroup-db           # name must match `app` in fly.toml
+fly apps create intergroup-db --org aasanjose   # name must match `app` in fly.toml
 fly volumes create data --region sjc --size 1 --yes
-fly storage create --public -n intergroup-db-feed   # public Tigris bucket for the feed; sets BUCKET_NAME and AWS_* secrets
-(cd ~ && fly storage create -n intergroup-db-backups --org personal)  # private backup bucket; copy the keys it prints into the next command
-fly secrets set BACKUP_BUCKET_NAME=intergroup-db-backups BACKUP_ACCESS_KEY_ID=… BACKUP_SECRET_ACCESS_KEY=… \
+fly storage create --public -n aasanjose-db-feed   # public Tigris bucket for the feed; sets BUCKET_NAME and AWS_* secrets
+(cd ~ && fly storage create -n aasanjose-db-backups --org aasanjose)  # private backup bucket; copy the keys it prints into the next command
+fly secrets set BACKUP_BUCKET_NAME=aasanjose-db-backups BACKUP_ACCESS_KEY_ID=… BACKUP_SECRET_ACCESS_KEY=… \
   RESEND_API_KEY=… EMAIL_FROM="Meeting Database <noreply@aasanjose.org>" OFFICE_EMAIL=… \
   TURNSTILE_SITE_KEY=… TURNSTILE_SECRET_KEY=… AIRTABLE_TOKEN=… AIRTABLE_BASE_ID=…
 fly deploy --ha=false                   # one machine only: the database is on its volume
@@ -118,6 +118,8 @@ fly ssh console -C "npm run import"
 fly ssh console -C "npm run user:add -- you@example.org 'Your Name' admin"
 ```
 
+- The app and both buckets belong to the `aasanjose` Fly organization, which needs a credit card on file: without one,
+  Fly stops the machine every 5 minutes.
 - Every secret is optional: without `RESEND_API_KEY`, sign-in links are printed to `fly logs`;
   without the backup keys the app runs without backups (the start script says so in the log).
 - The Turnstile site key is read when pages are served, so it is set like the other secrets, with no rebuild.
@@ -127,7 +129,9 @@ fly ssh console -C "npm run user:add -- you@example.org 'Your Name' admin"
   bucket). Its keys go in the `BACKUP_*` secrets, never `AWS_*`, which belong to the feed bucket.
 - Custom domains: the app is at https://database.aasanjose.org (`fly certs add database.aasanjose.org`, a CNAME to
   `intergroup-db.fly.dev`, and `APP_URL` in `fly.toml`). The feed is at https://feed.aasanjose.org/meetings.json: a CNAME
-  to `intergroup-db-feed.t3.tigrisbucket.io` and `fly storage update intergroup-db-feed --custom-domain feed.aasanjose.org`.
+  to `aasanjose-db-feed.t3.tigrisbucket.io` (DNS only, not proxied) and
+  `fly storage update aasanjose-db-feed --custom-domain feed.aasanjose.org`. A new feed bucket also needs a CORS rule
+  allowing `GET` and `HEAD` from any origin, so other websites can read the feed.
 
 **After that**, pushes to `main` deploy automatically once the checks pass (`.github/workflows/ci.yml`).
 Deploying needs a `FLY_API_TOKEN` repository secret:
